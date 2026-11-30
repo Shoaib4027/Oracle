@@ -1,41 +1,231 @@
-1.Wallet Root Preparation 	"mkdir  -p  ${ORACLE_BASE}/admin/${ORACLE_SID}/wallet/tde
-Alter system set WALLET_ROOT='' ${ORACLE_BASE}/admin/${ORACLE_SID}/wallet"" scope=spfile;
-start force;                                                                                                                                                                                                         --to restart the instance( partial downtime in RAC database)
-Alter system set TDE_CONFIGURATION=""KEYSTORE_CONFIGURATION=FILE"";"
-	
-	
-	
-	
-2.Create Password protected Keystore	"Administer key management create keystore ''${ORACLE_BASE}/admin/${ORACLE_SID}/wallet/tde"" identified by <password>;
-select WRL_TYPE,WRL_PARAMETER, STATUS, CON_ID from v$encryption_wallet;
-ls -ltrh  ${ORACLE_BASE}/admin/${ORACLE_SID}/wallet/tde"
-	
-	
-	
-3.Open the keystore	"Alter pluggable database all open;
-Administer key management set keystore open force keystore  identified by <password> container=all;
-select WRL_TYPE,WRL_PARAMETER, STATUS, CON_ID from v$encryption_wallet;"
-	
-	
-	
-4a. Create Master key CDB$ROOT	"Administer key management set key   identified by <password> with backup;
-select WRL_TYPE,WRL_PARAMETER, STATUS, CON_ID from v$encryption_wallet;"
-	
-	
-4b. Create Master key PDB	"Alter session set container=PDB1;
-Administer key management set key   identified by <password> with backup;
-select WRL_TYPE,WRL_PARAMETER, STATUS, CON_ID from v$encryption_wallet;"
-	
-	
-	
-5.Autologin Keystore 	"Administer key management create auto_login keystore from keystore ' ${ORACLE_BASE}/admin/${ORACLE_SID}/wallet/tde'  indentified by <password>;
-ls -ltrh  ${ORACLE_BASE}/admin/${ORACLE_SID}/wallet/tde"
-	
-	
-6.Encrypt New tablespace 	"Alter system set encrypt_new_tablespaces='ALWAYS' scope=both;
-Alter system set ""_tablespace_encryption_default_algorithm""='AES256' scope=both;
-To encrypt existing tablespace:- Alter tablespace <tbs> encryption online encrypt;                                               --Storage overhead: 2x space"
-	
-	
-	
-7.For RAC Database 	Copy wallet to all the instance in the directory " ${ORACLE_BASE}/admin/${ORACLE_SID}/wallet/tde"
+=====================================================================
+TDE (Transparent Data Encryption) - PLAN OF ACTION
+Oracle 19c, file-based keystore, WALLET_ROOT method, RAC + Data Guard
+=====================================================================
+
+CONVENTIONS
+  <password>      Keystore password. Never put it in shell history or logs.
+                  Run SQL from a here-doc / script file with restricted permissions.
+  <WALLET_ROOT>   Literal path, e.g. /u01/app/oracle/admin/PRODDB/wallet
+                  SQL does not expand ${ORACLE_BASE}; type the real path in SQL.
+  <UNQNAME>       db_unique_name (NOT ORACLE_SID).
+  Keystore files live in <WALLET_ROOT>/tde :
+      ewallet.p12   password-protected keystore (holds the master keys)
+      cwallet.sso   auto-login keystore
+
+CHANGES FROM PREVIOUS VERSION
+  - Paths use db_unique_name instead of ORACLE_SID (SID differs per RAC node).
+  - Fixed quoting / typos (start force, indentified, stray quotes and spaces).
+  - Auto-login must be the regular type, not LOCAL (needed for standby/RAC).
+  - Added prerequisites, wallet backup, verification, rollback.
+  - Added Data Guard section (step 9).
+
+---------------------------------------------------------------------
+0. PREREQUISITES
+---------------------------------------------------------------------
+  - Full database backup (RMAN) taken and validated.
+  - compatible >= 19.0.0 and a supported RU applied on primary AND standby.
+  - Maintenance window approved (restart needed for WALLET_ROOT).
+  - Keystore password agreed and stored in a vault. Record who can access it.
+  - Decide wallet location:
+        RAC:  preferred = shared storage (ACFS/NFS) so all nodes use one wallet.
+              Otherwise the same local path on every node (see step 7).
+        Data Guard: standby has its own copy of the wallet (see step 9).
+  - Check current state (expect NOT_AVAILABLE / no keystore):
+        SELECT wrl_type, wrl_parameter, status, wallet_type, con_id
+          FROM v$encryption_wallet;
+
+---------------------------------------------------------------------
+1. WALLET ROOT PREPARATION  (primary)
+---------------------------------------------------------------------
+  # OS (every node, unless the path is shared storage)
+  mkdir -p ${ORACLE_BASE}/admin/<UNQNAME>/wallet/tde
+  chmod 700 ${ORACLE_BASE}/admin/<UNQNAME>/wallet ${ORACLE_BASE}/admin/<UNQNAME>/wallet/tde
+
+  -- SQL (CDB$ROOT)
+  ALTER SYSTEM SET WALLET_ROOT='<WALLET_ROOT>' SCOPE=SPFILE SID='*';
+
+  -- WALLET_ROOT is static: restart required (partial downtime on RAC)
+  Single instance:   SHUTDOWN IMMEDIATE;  STARTUP;      (or STARTUP FORCE)
+  RAC:               srvctl stop database -d <UNQNAME>
+                     srvctl start database -d <UNQNAME>
+
+  -- After restart (TDE_CONFIGURATION needs WALLET_ROOT to be set first)
+  ALTER SYSTEM SET TDE_CONFIGURATION='KEYSTORE_CONFIGURATION=FILE' SCOPE=BOTH SID='*';
+
+  -- Verify
+  SHOW PARAMETER wallet_root
+  SHOW PARAMETER tde_configuration
+
+---------------------------------------------------------------------
+2. CREATE PASSWORD-PROTECTED KEYSTORE  (primary, once)
+---------------------------------------------------------------------
+  ADMINISTER KEY MANAGEMENT CREATE KEYSTORE '<WALLET_ROOT>/tde' IDENTIFIED BY "<password>";
+
+  SELECT wrl_type, wrl_parameter, status, wallet_type, con_id FROM v$encryption_wallet;
+  ls -ltrh <WALLET_ROOT>/tde          -- expect ewallet.p12
+
+---------------------------------------------------------------------
+3. OPEN THE KEYSTORE  (primary)
+---------------------------------------------------------------------
+  ALTER PLUGGABLE DATABASE ALL OPEN;
+  ADMINISTER KEY MANAGEMENT SET KEYSTORE OPEN FORCE KEYSTORE IDENTIFIED BY "<password>" CONTAINER=ALL;
+
+  SELECT wrl_type, wrl_parameter, status, wallet_type, con_id FROM v$encryption_wallet;
+  -- Expect STATUS = OPEN_NO_MASTER_KEY at this point (no key yet)
+
+---------------------------------------------------------------------
+4. CREATE MASTER KEYS  (primary)
+---------------------------------------------------------------------
+  4a. CDB$ROOT
+      ADMINISTER KEY MANAGEMENT SET KEY FORCE KEYSTORE IDENTIFIED BY "<password>"
+          WITH BACKUP USING 'tde_initial_cdb';
+
+  4b. EACH PDB (repeat for every PDB; PDB$SEED not required)
+      ALTER SESSION SET CONTAINER=<PDB_NAME>;
+      ADMINISTER KEY MANAGEMENT SET KEY FORCE KEYSTORE IDENTIFIED BY "<password>"
+          WITH BACKUP USING 'tde_initial_<PDB_NAME>';
+      ALTER SESSION SET CONTAINER=CDB$ROOT;
+
+  -- Verify: every container shows OPEN, none show OPEN_NO_MASTER_KEY
+  SELECT wrl_type, wrl_parameter, status, wallet_type, con_id FROM v$encryption_wallet;
+  SELECT con_id, key_id, creation_time, activation_time FROM v$encryption_keys ORDER BY con_id, creation_time;
+
+---------------------------------------------------------------------
+5. AUTO-LOGIN KEYSTORE  (primary)
+---------------------------------------------------------------------
+  Use the regular AUTO_LOGIN type. Do NOT use LOCAL AUTO_LOGIN: a local
+  wallet is bound to the host and will not open on other RAC nodes or on
+  the standby.
+
+  ADMINISTER KEY MANAGEMENT CREATE AUTO_LOGIN KEYSTORE
+      FROM KEYSTORE '<WALLET_ROOT>/tde' IDENTIFIED BY "<password>";
+
+  ls -ltrh <WALLET_ROOT>/tde          -- expect ewallet.p12 AND cwallet.sso
+  chmod 600 <WALLET_ROOT>/tde/*
+
+  -- Keep ewallet.p12: it is required for rekeying and for key operations.
+  -- With auto-login active, key operations use the FORCE KEYSTORE clause.
+
+  -- Restart test (single instance or one RAC node at a time) and verify the
+  -- wallet opens without a password:
+  SELECT wrl_type, status, wallet_type, con_id FROM v$encryption_wallet;
+  -- Expect STATUS=OPEN, WALLET_TYPE=AUTOLOGIN
+
+---------------------------------------------------------------------
+6. ENCRYPT TABLESPACES  (primary)
+---------------------------------------------------------------------
+  6a. New tablespaces
+      ALTER SYSTEM SET ENCRYPT_NEW_TABLESPACES='ALWAYS' SCOPE=BOTH SID='*';
+
+      -- Default algorithm (19c): hidden parameter. Confirm with Oracle Support
+      -- for your RU before using it in production.
+      ALTER SYSTEM SET "_tablespace_encryption_default_algorithm"='AES256' SCOPE=BOTH SID='*';
+
+  6b. Existing tablespaces (online encryption)
+      Requirements / notes:
+        - Needs free space of about 2x the datafile being converted (copy is made).
+        - 19c normally needs FILE_NAME_CONVERT (non-OMF); check the doc for your RU.
+        - SYSTEM, SYSAUX and UNDO online encryption needs a recent RU (19.16+).
+        - TEMP cannot be encrypted in place: create a new encrypted temp
+          tablespace, switch the default, drop the old one.
+        - Do large tablespaces one at a time, off-peak. Watch redo and standby lag.
+
+      ALTER TABLESPACE <tbs> ENCRYPTION ONLINE USING 'AES256' ENCRYPT
+          FILE_NAME_CONVERT=('<old_datafile>','<new_datafile>');
+
+  6c. Verify
+      SELECT tablespace_name, encrypted FROM dba_tablespaces;
+      SELECT * FROM v$encrypted_tablespaces;
+
+---------------------------------------------------------------------
+7. RAC
+---------------------------------------------------------------------
+  Option A (recommended): wallet on shared storage, same WALLET_ROOT on all
+  nodes. Nothing to copy. Verify from every instance:
+      SELECT inst_id, status, wallet_type FROM gv$encryption_wallet;
+
+  Option B: local wallet on each node. Copy BOTH files, same path, same
+  owner, mode 600:
+      scp <WALLET_ROOT>/tde/ewallet.p12 <WALLET_ROOT>/tde/cwallet.sso  node2:<WALLET_ROOT>/tde/
+  Repeat for every node. Every later master key rotation requires copying
+  the files again to all nodes. Verify with gv$encryption_wallet.
+
+---------------------------------------------------------------------
+8. BACK UP THE WALLET
+---------------------------------------------------------------------
+  - Copy ewallet.p12 and cwallet.sso (and the ewallet_<timestamp>_<tag>.p12
+    files created by WITH BACKUP) to a secure location.
+  - Store them SEPARATELY from the RMAN backups. Encrypted data cannot be
+    restored without the wallet.
+  - Repeat after every master key change.
+  - Test: restore the wallet on a scratch host and open it.
+
+---------------------------------------------------------------------
+9. DATA GUARD
+---------------------------------------------------------------------
+  The standby must have the same wallet before encrypted data is shipped,
+  otherwise redo apply and switchover will fail.
+
+  9a. Prepare the standby (do this BEFORE step 6 on the primary)
+      # copy wallet from primary
+      mkdir -p <WALLET_ROOT>/tde ; chmod 700 <WALLET_ROOT> <WALLET_ROOT>/tde
+      scp primary:<WALLET_ROOT>/tde/ewallet.p12 primary:<WALLET_ROOT>/tde/cwallet.sso <WALLET_ROOT>/tde/
+      chmod 600 <WALLET_ROOT>/tde/*
+
+      # stop apply, set parameters, restart standby (WALLET_ROOT is static)
+      DGMGRL> EDIT DATABASE '<STANDBY_UNQNAME>' SET STATE='APPLY-OFF';
+      SQL>    ALTER SYSTEM SET WALLET_ROOT='<WALLET_ROOT>' SCOPE=SPFILE SID='*';
+      -- restart the standby (STARTUP MOUNT; srvctl on RAC)
+      SQL>    ALTER SYSTEM SET TDE_CONFIGURATION='KEYSTORE_CONFIGURATION=FILE' SCOPE=BOTH SID='*';
+      DGMGRL> EDIT DATABASE '<STANDBY_UNQNAME>' SET STATE='APPLY-ON';
+
+      SELECT status, wallet_type, con_id FROM v$encryption_wallet;   -- expect OPEN
+
+  9b. Rule: after ANY master key creation or rotation on the primary, copy
+      the updated wallet files to the standby (and to every standby node)
+      immediately, then re-open the wallet on the standby:
+          ADMINISTER KEY MANAGEMENT SET KEYSTORE CLOSE;      -- if needed
+          ADMINISTER KEY MANAGEMENT SET KEYSTORE OPEN FORCE KEYSTORE IDENTIFIED BY "<password>" CONTAINER=ALL;
+      Verify apply still runs without errors (alert log, v$dataguard_stats).
+
+  9c. Compare master keys on primary and standby. They must match for every
+      container:
+          SELECT con_id, key_id, activation_time FROM v$encryption_keys ORDER BY con_id, activation_time;
+      Run on both databases and compare the latest key_id per con_id.
+
+  9d. Creating a NEW standby (RMAN duplicate): copy the wallet to the new
+      host first, set WALLET_ROOT, open the wallet, then duplicate.
+
+  9e. Pre-switchover TDE checklist (run on both databases)
+        [ ] v$encryption_wallet STATUS = OPEN in all containers
+        [ ] WALLET_TYPE = AUTOLOGIN (or password supplied and wallet open)
+        [ ] Latest key_id per con_id identical on primary and standby
+        [ ] ewallet.p12 / cwallet.sso identical (compare checksums: sha256sum)
+        [ ] Wallet backup is current (step 8)
+        [ ] Apply lag within limit, no TDE/ORA-28365 / ORA-28374 errors in alert log
+
+  9f. After switchover: confirm wallet OPEN on the new primary and that
+      encrypted tablespaces are readable.
+
+---------------------------------------------------------------------
+10. FINAL VERIFICATION (primary and standby)
+---------------------------------------------------------------------
+  SELECT wrl_type, wrl_parameter, status, wallet_type, con_id FROM v$encryption_wallet;
+  SELECT con_id, key_id, creation_time FROM v$encryption_keys ORDER BY con_id, creation_time;
+  SELECT tablespace_name, encrypted FROM dba_tablespaces;
+  SELECT * FROM v$encrypted_tablespaces;
+  -- RAC: use gv$ views and check every instance.
+
+---------------------------------------------------------------------
+11. ROLLBACK / FAILURE HANDLING
+---------------------------------------------------------------------
+  - Wallet will not open: check file permissions/owner, WALLET_ROOT value,
+    and that files match the primary. Restore wallet from backup (step 8).
+  - Lost password or wallet with encrypted data = data loss. Keep at least
+    two secured copies of wallet and password, stored separately.
+  - Tablespace encryption failed midway: the original datafile is kept until
+    the operation completes. Check free space and retry.
+  - Standby apply errors after rekey: re-copy wallet (9b) and restart apply.
+  - Decrypting a tablespace if needed:
+        ALTER TABLESPACE <tbs> ENCRYPTION ONLINE DECRYPT FILE_NAME_CONVERT=(...);
