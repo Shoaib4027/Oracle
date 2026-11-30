@@ -1,0 +1,41 @@
+1.Wallet Root Preparation 	"mkdir  -p  ${ORACLE_BASE}/admin/${ORACLE_SID}/wallet/tde
+Alter system set WALLET_ROOT='' ${ORACLE_BASE}/admin/${ORACLE_SID}/wallet"" scope=spfile;
+start force;                                                                                                                                                                                                         --to restart the instance( partial downtime in RAC database)
+Alter system set TDE_CONFIGURATION=""KEYSTORE_CONFIGURATION=FILE"";"
+	
+	
+	
+	
+2.Create Password protected Keystore	"Administer key management create keystore ''${ORACLE_BASE}/admin/${ORACLE_SID}/wallet/tde"" identified by <password>;
+select WRL_TYPE,WRL_PARAMETER, STATUS, CON_ID from v$encryption_wallet;
+ls -ltrh  ${ORACLE_BASE}/admin/${ORACLE_SID}/wallet/tde"
+	
+	
+	
+3.Open the keystore	"Alter pluggable database all open;
+Administer key management set keystore open force keystore  identified by <password> container=all;
+select WRL_TYPE,WRL_PARAMETER, STATUS, CON_ID from v$encryption_wallet;"
+	
+	
+	
+4a. Create Master key CDB$ROOT	"Administer key management set key   identified by <password> with backup;
+select WRL_TYPE,WRL_PARAMETER, STATUS, CON_ID from v$encryption_wallet;"
+	
+	
+4b. Create Master key PDB	"Alter session set container=PDB1;
+Administer key management set key   identified by <password> with backup;
+select WRL_TYPE,WRL_PARAMETER, STATUS, CON_ID from v$encryption_wallet;"
+	
+	
+	
+5.Autologin Keystore 	"Administer key management create auto_login keystore from keystore ' ${ORACLE_BASE}/admin/${ORACLE_SID}/wallet/tde'  indentified by <password>;
+ls -ltrh  ${ORACLE_BASE}/admin/${ORACLE_SID}/wallet/tde"
+	
+	
+6.Encrypt New tablespace 	"Alter system set encrypt_new_tablespaces='ALWAYS' scope=both;
+Alter system set ""_tablespace_encryption_default_algorithm""='AES256' scope=both;
+To encrypt existing tablespace:- Alter tablespace <tbs> encryption online encrypt;                                               --Storage overhead: 2x space"
+	
+	
+	
+7.For RAC Database 	Copy wallet to all the instance in the directory " ${ORACLE_BASE}/admin/${ORACLE_SID}/wallet/tde"
