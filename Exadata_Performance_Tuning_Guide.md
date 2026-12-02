@@ -1,6 +1,6 @@
 # Oracle Exadata Performance Tuning Guide
 
-Last updated: 1 Dec 2026
+Last updated: 2 Dec 2026
 
 ## Contents
 
@@ -12,12 +12,13 @@ Last updated: 1 Dec 2026
 - [Statistics and cardinality](#statistics-and-cardinality)
 - [Join tuning hints cheat sheet](#join-tuning-hints-cheat-sheet)
 - [Case study: API_LOG_26Q4 vs API_LOG_26Q3](#case-study-api_log_26q4-vs-api_log_26q3)
+- [Case study: API_LOG and BACKEND_LOG monitoring queries (primary vs Active Data Guard)](#case-study-api_log-and-backend_log-monitoring-queries-primary-vs-active-data-guard)
 - [Tuning workflow and diagnostic scripts](#tuning-workflow-and-diagnostic-scripts)
 - [Plan analysis log](#plan-analysis-log)
 
 ## Purpose and how to use this guide
 
-Most slow queries on Exadata come from one root cause: the optimizer's row estimates are wrong, so it picks the wrong join order, join method or parallel distribution. This guide explains how to spot that in a plan and how to fix it, on Oracle 19c Exadata (ARCHNPR / ARCHPDB).
+Most slow queries on Exadata come from one root cause: the optimizer's row estimates are wrong, so it picks the wrong join order, join method or parallel distribution. This guide explains how to spot that in a plan and how to fix it, on Oracle 19c Exadata (ARCHNPR / ARCHPDB, and MIBPRCDB primary / MIBDRCDB Active Data Guard standby).
 
 Read the sections in order the first time. After that, use the workflow checklist and the hint cheat sheet as references.
 
@@ -176,6 +177,8 @@ On Exadata, the storage cells can filter rows and columns before sending data to
 - The cells apply `WHERE` filters, return only the referenced columns (column projection), decompress HCC data, and apply bloom filters.
 - Not offloaded: index range scans, single-block reads, LOB columns stored out of line, and scans served from the buffer cache.
 
+**High offload efficiency does not mean an efficient query.** Offload efficiency is the share of bytes the cells filtered out. A query that reads 2.4 TB to return 20,000 rows shows 99.98% and is still wrong: compare bytes read with rows returned, and look for a missing index or partition pruning (API_LOG monitoring case study).
+
 ### Storage indexes
 
 Each cell keeps min/max values per 1 MB region for frequently filtered columns, in memory. A region whose min/max cannot match the predicate is skipped without reading it.
@@ -207,6 +210,9 @@ Compresses data by column (`QUERY LOW/HIGH`, `ARCHIVE LOW/HIGH`). Archive tables
 | `direct path write temp` / `direct path read temp` | Spilling to TEMP | Hash join build side or sort too big for PGA |
 | `PX Deq Credit: send blkd` / `PX Deq: Table Q Normal` | PX servers waiting to send or receive | Data redistribution bottleneck or skew |
 | `gc cr multi block request` | RAC interconnect block transfer | Scans served from other nodes' caches |
+| `enq: KO - fast object checkpoint` | A direct path read (smart scan) waits for the object's dirty buffers to be written first | Full scans of a table that is being changed; much worse on an ADG standby, where redo apply keeps dirtying it. Fix: avoid the full scan (index), or scan less |
+| `standby query scn advance` | ADG only: the query waits until redo apply publishes a recent enough standby SCN | Parallel queries on the standby, apply lag, high redo rate. Check `v$dataguard_stats`; prefer serial index-based plans on ADG |
+| `gc cr block 2-way` / `gc cr block congested` | Consistent-read block shipped from another RAC instance's cache | Hot table being changed on other instances; congested = the sending LMS was busy |
 
 ### Checking offload for a query
 
@@ -282,6 +288,7 @@ The optimizer's row estimates (cardinality) come from statistics. Wrong statisti
 | Correlated columns (`city` and `state`) | Estimate too low because Oracle multiplies the selectivities |
 | Functions on columns (`trunc(dt) = ...`, `upper(col)`) | Default selectivity guesses such as 1% |
 | Bind variable peeking | Plan built for one value, reused for very different values |
+| Out-of-range predicate: a `SYSDATE` window (last 2 minutes) above the column's high value in the stats | Estimate of 1 row on a table that returns thousands (the API_LOG standby case); cardinality feedback may hide it on the next run |
 
 ### Check statistics
 
@@ -454,6 +461,136 @@ Gather stats on both partitions (Statistics section), then re-run the original S
 - Why does API_LOG_26Q3 (a Q3 table) have 6,962 rows in a NOV_26 partition?
 - Is the average of ~9,700 Q4 rows per URN real, or do a few default / junk URNs dominate? Check with a `group by urn order by count(*) desc` on the joined rows.
 
+## Case study: API_LOG and BACKEND_LOG monitoring queries (primary vs Active Data Guard)
+
+Two "last few minutes" monitoring queries full-scan 2.4 TB and 274 GB to return 17,570 to 4.1 million rows, because the time filter `REQUEST_DATE_TIME >= SYSDATE - n minutes` neither prunes a partition nor uses an index. On the Active Data Guard standby the same scan also waits on `enq: KO - fast object checkpoint` and `standby query scn advance`, which made it 3.6x slower than on the primary. Offload efficiency is 99.8 to 99.98%, so the cells are doing their job; the problem is reading terabytes at all.
+
+### The three reports (2 Dec 2026)
+
+| Report | Database | SQL | What it does |
+| --- | --- | --- | --- |
+| [`sqlmonitor_2185x2mtja1sh`](sqlmonitor_2185x2mtja1sh_12020408%2B0530.html) | MIBPRCDB (primary), inst 1, 15:09 | API_LOG error summary, serial, SQL Developer | Errors in the last 2 minutes, grouped |
+| [`sqlmonitor_04q2y3x4za4bs`](sqlmonitor_04q2y3x4za4bs_12020401%2B0530.html) | MIBDRCDB (ADG standby), inst 3, 15:57 | The same SQL (different `sql_id` only because of whitespace) | Same plan hash 3587186144 |
+| [`sqlmonitor_1m6gmt693qv59`](sqlmonitor_1m6gmt693qv59_12020406%2B0530.html) | MIBDRCDB (ADG standby), inst 2, 16:03 | BACKEND_LOG partition DEC_26, `PARALLEL(4)`, JarRsrcLoader | Top 10 APIs by error % in the last 10 minutes |
+
+```sql
+-- API_LOG query (both 2185x2mtja1sh and 04q2y3x4za4bs)
+SELECT broker_eg, broker_name, error_code, error_description, url, api_name, sup_url, COUNT(*) AS cnt
+FROM   eisapp.api_log
+WHERE  request_date_time >= SYSDATE - INTERVAL '02' MINUTE
+AND   (substr(error_code,3,3) IN ('001','002','007','051','014','111','570','569','052','005','077','003','017','015')
+       AND error_code <> '00014' OR error_code IN ('401','500'))
+AND    error_description IS NOT NULL
+AND    error_description NOT LIKE '%No active transaction found, please do check GCC machine and retry%'
+GROUP  BY broker_eg, broker_name, error_code, error_description, url, api_name, sup_url
+ORDER  BY cnt DESC;
+```
+
+### What SQL Monitor showed
+
+| Metric | API_LOG on primary | API_LOG on standby | BACKEND_LOG on standby (DOP 4) |
+| --- | --- | --- | --- |
+| Plan | `PARTITION RANGE ALL` (1-2) + `TABLE ACCESS STORAGE FULL` | Same | `PX BLOCK ITERATOR` on partition 2 + `TABLE ACCESS STORAGE FULL` |
+| DB time | 32 s | 115 s | 479 s (over 139 s wall clock) |
+| Top time | CPU 17 s, I/O 11 s, cluster 5 s | KO enqueue 71 s, CPU 24 s, cluster 13 s | `standby query scn advance` 380 s, I/O 83 s |
+| Bytes read on the cells | 2.40 TB | 2.41 TB | 274 GB |
+| Bytes returned to the DB servers | 428 MB | 375 MB | 508 MB |
+| Offload efficiency | 99.98% | 99.98% | 99.81% |
+| Buffer gets | 293 M | 295 M | 34 M |
+| Estimated rows from the scan | 18,527 | 1 | 522,941 |
+| Actual rows from the scan | 21,730 | 17,570 | 4,149,336 |
+| Groups / rows fetched | 224 / 50 | 180 / 50 | 704 groups, 574 after `HAVING`, 10 returned |
+
+### Diagnosis
+
+1. **The time filter does not reduce the I/O.** The plan says `PARTITION RANGE ALL`, so API_LOG is not partitioned on `REQUEST_DATE_TIME` and there is no index on it. To find 2 minutes of rows, Oracle reads every byte of both partitions. That is about 137 MB read per row returned.
+2. **High offload efficiency is not the same as efficient.** 99.98% means the cells discarded 99.98% of what they read. It says nothing about whether they needed to read it. Always compare bytes read with rows returned.
+3. **`enq: KO - fast object checkpoint` on the standby (62% of samples).** A smart scan is a direct path read, so the object's dirty buffers must be written to disk first. On the standby, redo apply keeps dirtying API_LOG blocks (the table is inserted into all day on the primary), so every scan waits for that checkpoint. The primary run had almost none of it.
+4. **`standby query scn advance` on the standby (80% of the BACKEND_LOG time).** The query waits until redo apply has published a standby SCN recent enough for a consistent read. Here it hit the 4 PX servers on the scan line (360 samples) and the coordinator (20): the PX servers started scanning 26 s after the query began and returned their first row at 69 s. Expect it to grow with apply lag and redo rate.
+5. **Out-of-range estimates.** `SYSDATE - 2 minutes` is above the column's high value in the statistics, so the standby estimated 1 row. The primary showed 18,527 only because cardinality feedback (`cardinality_feedback yes` in the plan notes) corrected the cursor after an earlier run. BACKEND_LOG was underestimated 8x. Here it did not change the plan (a full scan was the only access path), but it would once an index exists.
+6. **Duration is not DB time.** SQL Developer fetched only 50 rows and kept the cursor open, so the standby report shows `EXECUTING` for 217 s although the work ended at 115 s. For PX queries DB time adds up all PX servers, so 479 s of DB time ran in 139 s.
+7. **Parameter drift between primary and standby.** The primary's outline carries `OPT_PARAM('_px_adaptive_dist_method' 'off')`, `OPT_PARAM('_optimizer_strans_adaptive_pruning' 'false')` and `OPT_PARAM('_optimizer_nlj_hj_adaptive_join' 'false')`; the standby's does not. The BACKEND_LOG run used `optimizer_dynamic_sampling 8`. Check whether these differences are intended.
+8. **Error description is an extended VARCHAR2.** `INTERNAL_FUNCTION("ERROR_DESCRIPTION" /*+ LOB_BY_VALUE */)` in the predicates means the column is over 4,000 bytes (`MAX_STRING_SIZE = EXTENDED`) and stored as a LOB. Filtering and grouping on it costs CPU; keep it out of indexes.
+
+### Checks to run first
+
+```sql
+-- Partition key and partitioning type
+select name, column_name, column_position from dba_part_key_columns
+where  owner = 'EISAPP' and name in ('API_LOG','BACKEND_LOG');
+
+select table_name, partitioning_type, interval, partition_count from dba_part_tables
+where  owner = 'EISAPP' and table_name in ('API_LOG','BACKEND_LOG');
+
+-- Existing indexes
+select table_name, index_name, column_name, column_position
+from   dba_ind_columns
+where  table_owner = 'EISAPP' and table_name in ('API_LOG','BACKEND_LOG')
+order  by table_name, index_name, column_position;
+
+-- How stale the stats are
+select table_name, partition_name, num_rows, last_analyzed, stale_stats
+from   dba_tab_statistics
+where  owner = 'EISAPP' and table_name in ('API_LOG','BACKEND_LOG');
+
+-- Run on the standby: apply lag (feeds 'standby query scn advance')
+select name, value, time_computed from v$dataguard_stats
+where  name in ('apply lag','transport lag');
+
+-- Did a storage index skip any of the 2.4 TB? Run the query, then in the same session:
+select n.name, round(s.value/1024/1024/1024,1) gb
+from   v$mystat s join v$statname n on n.statistic# = s.statistic#
+where  n.name in ('cell physical IO bytes eligible for predicate offload',
+                  'cell physical IO bytes saved by storage index',
+                  'cell physical IO interconnect bytes returned by smart scan');
+```
+
+### Fix
+
+Give the time filter an access path. An index on `REQUEST_DATE_TIME` turns a 2.4 TB scan into a range scan of the last few minutes. Rows arrive in time order, so the matching rows sit in a small number of adjacent blocks. Index reads go through the buffer cache, so the KO enqueue also disappears on the standby.
+
+Create the indexes on the **primary**; the standby receives them through redo apply. Create them invisible first and test from a session before letting all SQL use them.
+
+```sql
+-- API_LOG: about 20,000 rows per 2 minutes, table access by rowid is cheap
+create index eisapp.api_log_reqdt_ix
+  on eisapp.api_log (request_date_time, error_code)
+  local online invisible parallel 16;
+alter index eisapp.api_log_reqdt_ix noparallel;
+
+-- BACKEND_LOG: 4.1 M rows per 10 minutes, so make the index cover the query
+-- (no table access at all)
+create index eisapp.backend_log_reqdt_ix
+  on eisapp.backend_log (request_date_time, api_name, sys_broker, error_code)
+  local online invisible parallel 16;
+alter index eisapp.backend_log_reqdt_ix noparallel;
+
+-- Test (works on the ADG standby too)
+alter session set optimizer_use_invisible_indexes = true;
+-- run both queries with /*+ monitor */ and compare with these reports
+
+-- When the tests are good
+alter index eisapp.api_log_reqdt_ix visible;
+alter index eisapp.backend_log_reqdt_ix visible;
+```
+
+For BACKEND_LOG, drop `PARALLEL(04)` once the index is in place. A serial index range scan avoids PX start-up, the PX waits on `standby query scn advance`, and the direct path read that triggers KO.
+
+**Cost of the indexes.** Every insert into API_LOG and BACKEND_LOG now also maintains the index. A right-growing date index on a table inserted from many RAC instances can show `enq: TX - index contention` and `gc buffer busy` on the primary. Check the insert rate and watch those waits for a day after making the index visible.
+
+**Longer-term alternative.** Interval partitioning by `REQUEST_DATE_TIME` (daily) would let the filter prune to today's partition with no extra index. It is a bigger change (online redefinition or `alter table ... modify partition by ... online`) and changes how old data is archived.
+
+### Expected result
+
+Not measured yet. With the index, the API_LOG query should read a few MB instead of 2.4 TB and finish in seconds on both databases. If the API_LOG query runs every 2 minutes, today's plan reads about 1.7 PB a day on the cells (720 runs x 2.4 TB).
+
+### Open questions
+
+- What is API_LOG partitioned on, and why only 2 partitions for 2.4 TB?
+- How often do these two queries run, and from where (the BACKEND_LOG one comes from a Java job, JarRsrcLoader)?
+- Is the redo apply lag on MIBDRCDB normally low? Capture `v$dataguard_stats` during the next run.
+- Are the three hidden optimizer parameters on the primary meant to be different on the standby?
+
 ## Tuning workflow and diagnostic scripts
 
 Work from evidence: find where the time goes, find where the estimates first go wrong, fix the cause, then compare before and after.
@@ -544,4 +681,6 @@ One row per query analysed, newest first. Each new plan gets a row here and, if 
 
 | Date | SQL / tables | Problem found | Fix | Before | After |
 | --- | --- | --- | --- | --- | --- |
+| 2 Dec 2026 | EISAPP.API_LOG error summary (`2185x2mtja1sh` on primary, `04q2y3x4za4bs` on ADG standby) | No partition pruning or index for `REQUEST_DATE_TIME >= SYSDATE - 2 min`: full scan of 2.4 TB for ~20K rows; on standby 62% of time on `enq: KO - fast object checkpoint`; out-of-range estimate of 1 row | Local index on `(request_date_time, error_code)`, created invisible on primary and tested first | Primary 32 s DB time, standby 115 s; 2.4 TB read each run | Not yet measured |
+| 2 Dec 2026 | EISAPP.BACKEND_LOG partition DEC_26 top-10 error % (`1m6gmt693qv59`, ADG standby, DOP 4) | Same full scan problem (274 GB for 4.1 M rows); 80% of DB time on `standby query scn advance` in the PX servers; estimate 8x low | Covering local index on `(request_date_time, api_name, sys_broker, error_code)`; run serial | 479 s DB time, 139 s wall clock | Not yet measured |
 | 1 Dec 2026 | API_LOG_26Q4 vs API_LOG_26Q3, NOV_26 semi join | Stale partition stats; hash join built on 9.8 B rows; HASH/HASH distribution | Rewrite with `leading(b a)`, broadcast, bloom filter on Q4; gather partition stats | 317 GB temp spill | Returned 67,841,045; elapsed time not yet recorded |
