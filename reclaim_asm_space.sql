@@ -452,3 +452,217 @@ FROM   dba_lob_partitions
 WHERE  table_owner = 'IIBARCH' AND table_name = 'API_DETAILS_CLOB_2023C'
 AND    partition_name = 'JAN_23'
 ORDER  BY column_name;
+
+-- =============================================================
+-- 12. Round 2 (3 Dec 2026): find EVERYTHING still in IIB_ARCH_TBS_NEW1
+-- Sections 7-11 only covered owner IIBARCH and partitioned objects, so
+-- 361 segments (SBISI, SBIARCH, IIBARCH; non-partitioned tables, indexes,
+-- LOBs, index partitions) were left behind. These queries have NO owner
+-- filter. Output: datafile_size_reclaim.txt, "Round 2".
+-- R4 reads dba_extents and is slow.
+-- =============================================================
+SET LINES 250 PAGES 1000 TRIMSPOOL ON
+COL owner FOR a10
+COL segment_name FOR a32
+COL partition_name FOR a30
+COL table_name FOR a32
+COL index_name FOR a32
+COL index_owner FOR a12
+COL column_name FOR a30
+COL machine FOR a30
+COL program FOR a30
+DEFINE src=IIB_ARCH_TBS_NEW1
+SPOOL new1_round2.txt
+
+-- R1. Tablespace now: files, allocated, used, free (and free space in the destination)
+SELECT COUNT(*) files, ROUND(SUM(bytes)/1024/1024/1024) alloc_gb FROM dba_data_files WHERE tablespace_name='&src';
+SELECT COUNT(*) segs, ROUND(SUM(bytes)/1024/1024/1024,1) used_gb FROM dba_segments WHERE tablespace_name='&src';
+SELECT tablespace_name, ROUND(SUM(bytes)/1024/1024/1024) free_gb FROM dba_free_space
+WHERE tablespace_name IN ('IIB_ARCH_TBS','&src') GROUP BY tablespace_name;
+
+-- R2. Size by owner and segment type
+SELECT owner, segment_type, COUNT(*) segs, ROUND(SUM(bytes)/1024/1024/1024,2) gb
+FROM dba_segments WHERE tablespace_name='&src' GROUP BY owner, segment_type ORDER BY gb DESC;
+
+-- R3. Top 40 segments
+SELECT owner, segment_name, partition_name, segment_type, ROUND(bytes/1024/1024/1024,2) gb
+FROM dba_segments WHERE tablespace_name='&src' ORDER BY bytes DESC FETCH FIRST 40 ROWS ONLY;
+
+-- R4. Current blockers (same as 6C, with partition_name)
+SELECT owner, segment_name, partition_name, segment_type, COUNT(*) files_blocked
+FROM (SELECT e.*, ROW_NUMBER() OVER (PARTITION BY file_id ORDER BY block_id DESC) rn
+      FROM dba_extents e WHERE tablespace_name='&src')
+WHERE rn=1 GROUP BY owner, segment_name, partition_name, segment_type ORDER BY files_blocked DESC;
+
+-- R5. Tables: compression, IOT/temporary, deferred segments (SEGMENT_CREATED = NO),
+--     LONG columns (MOVE fails on them), extended VARCHAR2 columns (ORA-14692)
+SELECT t.owner, t.table_name, t.compression, t.compress_for, t.iot_type, t.temporary,
+       t.segment_created, t.num_rows, t.last_analyzed, TRIM(t.degree) deg,
+       (SELECT COUNT(*) FROM dba_tab_columns c WHERE c.owner=t.owner AND c.table_name=t.table_name
+          AND c.data_type IN ('LONG','LONG RAW')) long_cols,
+       (SELECT COUNT(*) FROM dba_tab_columns c WHERE c.owner=t.owner AND c.table_name=t.table_name
+          AND c.data_type IN ('VARCHAR2','NVARCHAR2','RAW') AND c.data_length>4000) ext_cols
+FROM dba_tables t WHERE t.tablespace_name='&src' ORDER BY t.owner, t.table_name;
+
+-- R6. LOBs that point at NEW1 (table_ts is empty for partitioned tables: then it is only the DEFAULT)
+SELECT l.owner, l.table_name, l.column_name, l.segment_name, l.securefile, l.compression,
+       l.deduplication, l.in_row, c.data_type, c.data_length, t.tablespace_name table_ts
+FROM dba_lobs l
+JOIN dba_tab_columns c ON c.owner=l.owner AND c.table_name=l.table_name AND c.column_name=l.column_name
+JOIN dba_tables t ON t.owner=l.owner AND t.table_name=l.table_name
+WHERE l.tablespace_name='&src';
+
+-- R7. Index partitions in NEW1 and where their table partitions are
+SELECT ip.index_owner, ip.index_name, ip.partition_name, pi.locality, i.table_name,
+       tp.tablespace_name table_part_ts, ROUND(s.bytes/1024/1024) mb
+FROM dba_ind_partitions ip
+JOIN dba_indexes i       ON i.owner=ip.index_owner AND i.index_name=ip.index_name
+JOIN dba_part_indexes pi ON pi.owner=ip.index_owner AND pi.index_name=ip.index_name
+LEFT JOIN dba_tab_partitions tp ON tp.table_owner=i.table_owner AND tp.table_name=i.table_name
+                               AND tp.partition_name=ip.partition_name
+LEFT JOIN dba_segments s ON s.owner=ip.index_owner AND s.segment_name=ip.index_name
+                        AND s.partition_name=ip.partition_name
+WHERE ip.tablespace_name='&src' ORDER BY ip.index_name, ip.partition_name;
+
+-- R8. Indexes needing care: reverse, function-based, LOB, unusable, compressed, parallel
+SELECT owner, index_name, table_name, index_type, uniqueness, compression, status, TRIM(degree) deg
+FROM dba_indexes WHERE tablespace_name='&src'
+AND (index_type<>'NORMAL' OR status<>'VALID' OR compression<>'DISABLED' OR TRIM(degree) NOT IN ('1','0'));
+
+-- R9. Is each owner in use? (decides offline vs ONLINE moves)
+EXEC DBMS_STATS.FLUSH_DATABASE_MONITORING_INFO;
+SELECT table_owner, COUNT(*) tabs_changed, MAX(timestamp) last_dml,
+       SUM(inserts) ins, SUM(updates) upd, SUM(deletes) del
+FROM dba_tab_modifications WHERE table_owner IN ('SBISI','SBIARCH','IIBARCH') GROUP BY table_owner;
+SELECT username, status, machine, program, COUNT(*) sessions FROM v$session
+WHERE username IN ('SBISI','SBIARCH','IIBARCH') GROUP BY username, status, machine, program;
+SELECT username, account_status, default_tablespace, lock_date FROM dba_users
+WHERE username IN ('SBISI','SBIARCH','IIBARCH');
+
+-- R10. Other references to NEW1: recycle bin, partition DEFAULT tablespaces
+SELECT COUNT(*) recyclebin_objs FROM dba_recyclebin WHERE ts_name='&src';
+SELECT owner, table_name name, 'PART_TABLE_DEFAULT' what FROM dba_part_tables WHERE def_tablespace_name='&src'
+UNION ALL
+SELECT owner, index_name, 'PART_INDEX_DEFAULT' FROM dba_part_indexes WHERE def_tablespace_name='&src';
+SPOOL OFF
+
+-- =============================================================
+-- 13. Round 3: empty IIB_ARCH_TBS_NEW1 completely, then DROP it
+-- Built from the section 12 output (see guide Part 3):
+--   * 467 GB used of 22,923 GB; destination IIB_ARCH_TBS has 1,173 GB free
+--   * SBISI is LOCKED, no sessions, no DML  -> offline MOVE, indexes rebuilt after
+--   * SBIARCH / IIBARCH are active           -> MOVE ONLINE / REBUILD ONLINE
+--   * no compression, no LONG, no extended columns in SBISI
+--   * 13 interval-partitioned tables still DEFAULT to NEW1 -> fix first (S1)
+-- Generate s1-s4 first, read them, then run:
+--   s1 -> s2 -> test one small table (STATE_LANGUAGE_MAP) -> s3 -> s4
+--   -> ALTER USER SBISI DEFAULT TABLESPACE IIB_ARCH_TBS -> CHECK -> DROP
+-- =============================================================
+SET LINES 400 PAGES 0 FEEDBACK OFF TRIMSPOOL ON LONG 20000
+DEFINE src=IIB_ARCH_TBS_NEW1
+DEFINE dest=IIB_ARCH_TBS
+
+-- S1. Repoint partition DEFAULT tablespaces (target = tablespace of the newest partition).
+--     Without this, new interval partitions keep being created in NEW1.
+--     Extended VARCHAR2 columns are skipped (ORA-14692).
+SPOOL s1_defaults.sql
+SELECT 'ALTER TABLE '||pt.owner||'.'||pt.table_name||' MODIFY DEFAULT ATTRIBUTES TABLESPACE '||
+       (SELECT tp.tablespace_name FROM dba_tab_partitions tp
+        WHERE tp.table_owner=pt.owner AND tp.table_name=pt.table_name
+        ORDER BY tp.partition_position DESC FETCH FIRST 1 ROW ONLY)||';'
+FROM dba_part_tables pt WHERE pt.def_tablespace_name='&src';
+
+SELECT 'ALTER TABLE '||pl.table_owner||'.'||pl.table_name||' MODIFY DEFAULT ATTRIBUTES LOB ('||
+       pl.column_name||') (TABLESPACE '||
+       (SELECT tp.tablespace_name FROM dba_tab_partitions tp
+        WHERE tp.table_owner=pl.table_owner AND tp.table_name=pl.table_name
+        ORDER BY tp.partition_position DESC FETCH FIRST 1 ROW ONLY)||');'
+FROM dba_part_lobs pl
+WHERE pl.def_tablespace_name='&src'
+AND NOT EXISTS (SELECT 1 FROM dba_tab_columns c WHERE c.owner=pl.table_owner AND c.table_name=pl.table_name
+                AND c.column_name=pl.column_name AND c.data_type IN ('VARCHAR2','NVARCHAR2','RAW')
+                AND c.data_length>4000);
+
+SELECT 'ALTER INDEX '||pi.owner||'.'||pi.index_name||' MODIFY DEFAULT ATTRIBUTES TABLESPACE '||
+       (SELECT tp.tablespace_name FROM dba_tab_partitions tp
+        WHERE tp.table_owner=pi.owner AND tp.table_name=pi.table_name
+        ORDER BY tp.partition_position DESC FETCH FIRST 1 ROW ONLY)||';'
+FROM dba_part_indexes pi
+WHERE pi.def_tablespace_name='&src' AND pi.index_name NOT LIKE 'SYS_IL%';  -- LOB index defaults follow the LOB
+SPOOL OFF
+
+-- S2. Local index partitions left in NEW1 (21, all empty; their table partitions are in IIB_ARCH_TBS)
+SPOOL s2_index_partitions.sql
+SELECT 'ALTER INDEX '||index_owner||'.'||index_name||' REBUILD PARTITION '||partition_name||
+       ' TABLESPACE &dest;'
+FROM dba_ind_partitions WHERE tablespace_name='&src'
+ORDER BY index_owner, index_name, partition_name;
+SPOOL OFF
+
+-- S3. Non-partitioned table moves, LOBs moved in the same statement.
+--     SBISI offline (indexes become UNUSABLE until S4); other owners ONLINE (indexes stay valid).
+--     Includes tables with no segment (SEGMENT_CREATED = NO).
+--     PARALLEL on MOVE also sets the table's default degree, so it is reset to NOPARALLEL.
+--     Biggest blockers first.
+SPOOL s3_tables.sql
+SELECT 'ALTER TABLE '||t.owner||'.'||t.table_name||' MOVE'||
+       CASE WHEN t.owner<>'SBISI' THEN ' ONLINE' END||' TABLESPACE &dest'||
+       NVL((SELECT ' '||LISTAGG('LOB ('||l.column_name||') STORE AS SECUREFILE (TABLESPACE &dest)',' ')
+                   WITHIN GROUP (ORDER BY l.column_name)
+            FROM dba_lobs l
+            WHERE l.owner=t.owner AND l.table_name=t.table_name AND l.tablespace_name='&src'
+            AND NOT EXISTS (SELECT 1 FROM dba_tab_columns c WHERE c.owner=l.owner AND c.table_name=l.table_name
+                            AND c.column_name=l.column_name AND c.data_type IN ('VARCHAR2','NVARCHAR2','RAW')
+                            AND c.data_length>4000)),'')||
+       ' PARALLEL 8;'||CHR(10)||
+       'ALTER TABLE '||t.owner||'.'||t.table_name||' NOPARALLEL;'
+FROM dba_tables t
+WHERE t.tablespace_name='&src' AND t.partitioned='NO' AND t.table_name NOT LIKE 'BIN$%'
+ORDER BY CASE t.table_name WHEN 'REF_INTERNAL_TRANS_DB_2020' THEN 1
+                           WHEN 'REF_INTERNAL_TRANS_DB_2019' THEN 2
+                           WHEN 'EVC_UNIQUE_REQUEST_ID_ARC2' THEN 3
+                           WHEN 'SIFE_SESSION' THEN 4 WHEN 'SI_TXN_LOG' THEN 5
+                           WHEN 'SBISI_AUDIT' THEN 6 ELSE 9 END, t.owner, t.table_name;
+SPOOL OFF
+-- Optional (Advanced Compression licence): add COMPRESS HIGH inside the STORE AS clause for
+-- PMJJBY_FILE_DATA.FILE_UPLOAD (73.7 GB) and PMSBY_FILE_DATA.FILE_UPLOAD (22.9 GB).
+
+-- S4. Rebuild every non-partitioned index (except LOB indexes, which moved with their LOB)
+--     into the destination, then restore its ORIGINAL degree (3 indexes were PARALLEL 8).
+--     REVERSE and function-based properties are kept by REBUILD.
+SPOOL s4_indexes.sql
+SELECT 'ALTER INDEX '||owner||'.'||index_name||' REBUILD TABLESPACE &dest PARALLEL 8'||
+       CASE WHEN owner<>'SBISI' THEN ' ONLINE' END||';'||CHR(10)||
+       'ALTER INDEX '||owner||'.'||index_name||
+       CASE WHEN TRIM(degree) IN ('1','0') THEN ' NOPARALLEL;' ELSE ' PARALLEL '||TRIM(degree)||';' END
+FROM dba_indexes
+WHERE tablespace_name='&src' AND index_type<>'LOB' AND partitioned='NO'
+ORDER BY owner, table_name, index_name;
+SPOOL OFF
+
+-- S5. User default tablespace
+-- ALTER USER SBISI DEFAULT TABLESPACE IIB_ARCH_TBS;
+
+-- CHECK. Every count must be 0 before the drop.
+--   TAB/IDX catch objects without a segment; *DEF catch partition defaults.
+SET PAGES 100 FEEDBACK ON
+SELECT 'SEG', COUNT(*) FROM dba_segments WHERE tablespace_name='&src'
+UNION ALL SELECT 'TAB',  COUNT(*) FROM dba_tables          WHERE tablespace_name='&src'
+UNION ALL SELECT 'IDX',  COUNT(*) FROM dba_indexes         WHERE tablespace_name='&src'
+UNION ALL SELECT 'LOB',  COUNT(*) FROM dba_lobs            WHERE tablespace_name='&src'
+UNION ALL SELECT 'IDXP', COUNT(*) FROM dba_ind_partitions  WHERE tablespace_name='&src'
+UNION ALL SELECT 'PTDEF',COUNT(*) FROM dba_part_tables     WHERE def_tablespace_name='&src'
+UNION ALL SELECT 'PLDEF',COUNT(*) FROM dba_part_lobs       WHERE def_tablespace_name='&src'
+UNION ALL SELECT 'PIDEF',COUNT(*) FROM dba_part_indexes    WHERE def_tablespace_name='&src'
+UNION ALL SELECT 'USER', COUNT(*) FROM dba_users           WHERE default_tablespace='&src';
+SELECT owner, index_name FROM dba_indexes WHERE status='UNUSABLE';
+SELECT index_owner, index_name, partition_name FROM dba_ind_partitions WHERE status='UNUSABLE';
+-- If PLDEF or LOB is not 0 (expected only for extended VARCHAR2 hidden LOBs):
+SELECT table_owner, table_name, column_name FROM dba_part_lobs WHERE def_tablespace_name='&src';
+SELECT owner, table_name, column_name FROM dba_lobs WHERE tablespace_name='&src';
+
+-- DROP. No INCLUDING CONTENTS: Oracle refuses (ORA-01549) if anything is left.
+-- The datafiles are Oracle-managed (OMF) in ASM, so they are deleted with the tablespace.
+-- DROP TABLESPACE IIB_ARCH_TBS_NEW1;
+-- SELECT name, total_mb, free_mb, usable_file_mb FROM v$asm_diskgroup;
+-- asmcmd ls +ARCHDATA/ARCPRCDB/331CA43E6E56FB29E0531D21BD0AF48E/DATAFILE/ | grep -i new1

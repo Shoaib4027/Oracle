@@ -79,6 +79,8 @@ Source: `datafile_size_reclaim.txt` (PDB `ARCDRCDB`, path `+ARCHDATA/ARCDRCDB/33
 - Block size is hardcoded as 8192 in several queries: change it if different.
 - Do not move undo segments (`TYPE2 UNDO`).
 - Review every spooled script before running it.
+- Do not filter generators by owner or by partitioned objects only: that is how 361 segments were missed in NEW1 (section 12.1).
+- `dba_segments` is not the full picture: tables and indexes with deferred segment creation, and partition DEFAULT tablespaces, also reference a tablespace (sections 12.5 and 12.6).
 
 ---
 
@@ -261,5 +263,169 @@ ALTER TABLE IIBARCH.API_DETAILS_CLOB_2023C MOVE PARTITION JAN_23
 ## 11. Status (11 Nov 2026) and next steps
 
 - Done: analysis of blockers, destination choice, compression review, generators for table, LOB and non-partitioned moves, fix for extended columns.
-- In progress: the first test move (`API_DETAILS_CLOB_2023C` `JAN_23`) has been started; its result is not recorded here yet.
-- Next: check the test partition (completion, indexes, hidden LOB segment location, new size); run 10A (recycle bin size) and 9D (LOB compression ratio); then work through the order in section 10; repeat the HWM check and resize after each batch.
+- In progress (11 Nov): the first test move (`API_DETAILS_CLOB_2023C` `JAN_23`) had been started.
+- **Update 3 Dec 2026:** the IIBARCH partition moves and the recycle bin purge are complete. No table partitions, LOB partitions or `BIN$` objects are left in NEW1. What remains is covered in Part 3.
+
+---
+
+# Part 3: Emptying and dropping IIB_ARCH_TBS_NEW1 (3 Dec 2026)
+
+After the Part 2 moves, the files in NEW1 still could not shrink much: the resize generator (`reclaim_tbs.txt`) only took each file down to about 18-27 GB. Part 3 finds why, and moves everything left so that the whole tablespace can be **dropped** instead of resized. Queries are sections 12 and 13 of `reclaim_asm_space.sql`; the raw output is in `datafile_size_reclaim.txt` ("Remaining objects", "Round 2", "Round 3").
+
+## 12. Round 2: what was left and why
+
+### 12.1 Why the objects were left behind
+
+The generators in sections 7 to 11 all filtered on `owner = 'IIBARCH'`, and 10B/10C read only `dba_tab_partitions` / `dba_lob_partitions`. The remaining objects belong to other owners (mostly **SBISI**) and are **non-partitioned** tables, indexes and LOBs, so they were never generated. They still held the last extents of most files.
+
+### 12.2 What is left (sections R1 and R2)
+
+| Item | Value |
+|---|---|
+| Datafiles / allocated | 740 files, 22,923 GB |
+| Used | **467 GB** in 361 segments |
+| Free inside NEW1 | 22,455 GB |
+| Free in destination `IIB_ARCH_TBS` | 1,173 GB (was about 10 TB before Part 2) |
+
+| Owner | Segment type | Segments | GB |
+|---|---|---|---|
+| SBISI | TABLE | 125 | 237.2 |
+| SBISI | INDEX | 203 | 107.9 |
+| SBISI | LOBSEGMENT | 4 | 96.6 |
+| SBIARCH | TABLE | 2 | 25.4 |
+| IIBARCH | TABLE | 2 | 0.06 |
+| SBISI | LOBINDEX | 4 | 0 |
+| SBISI | INDEX PARTITION | 21 | 0 |
+
+Largest segments: `SYS_LOB0001301110C00002$$` 73.7 GB, `SBISI_AUDIT` 40.3 GB, `SI_TXN_LOG` 26.2 GB, `SIFE_SESSION` 25.9 GB, `PMSBY_TXN_MASTER` 25.9 GB, `PMSBY_CIF_MASTER` 25.5 GB, `SYS_LOB0001301113C00002$$` 22.9 GB, `SIFE_SESSION1_PK` 21.2 GB, `REF_INTERNAL_TRANS_DB_2019` 19.8 GB.
+
+### 12.3 Which segments block the files (R4)
+
+| Segment | Size | Files blocked |
+|---|---|---|
+| `SBIARCH.REF_INTERNAL_TRANS_DB_2020` | 5.6 GB | 246 |
+| `SBIARCH.REF_INTERNAL_TRANS_DB_2019` | 19.8 GB | 193 |
+| `SBISI.SIFE_SESSION` | 25.9 GB | 85 |
+| `SBISI.SI_TXN_LOG` | 26.2 GB | 53 |
+| `SBISI.SBISI_AUDIT` | 40.3 GB | 42 |
+| `IIBARCH.EVC_UNIQUE_REQUEST_ID_ARC2` | 0.06 GB | 35 |
+| `SBISI.SIFE_SESSION1_PK` | 21.2 GB | 31 |
+| `SBISI.PK_SBISI_AUDIT` | 8.3 GB | 8 |
+| 13 others | | 1 to 4 each |
+
+About 712 of the 740 files have a blocker; the other files hold no extents. Moving only the first six (about 118 GB) would free roughly 650 files, but since only 467 GB is left, emptying the tablespace and dropping it returns everything.
+
+### 12.4 What the remaining data looks like (R5, R6, R8)
+
+- **Tables:** none compressed, no LONG columns, no IOTs or temporary tables, no extended columns in SBISI. Simple `MOVE`.
+- **The 4 SBISI LOBs** are ordinary SecureFile CLOBs, uncompressed, so `STORE AS` works:
+
+| LOB segment | Table.column | Size |
+|---|---|---|
+| `SYS_LOB0001301110C00002$$` | `PMJJBY_FILE_DATA.FILE_UPLOAD` | 73.7 GB |
+| `SYS_LOB0001301113C00002$$` | `PMSBY_FILE_DATA.FILE_UPLOAD` | 22.9 GB |
+| `SYS_LOB0001300837C00003$$` | `PMSBY_JANSURAKSHA_COI.COI` | tiny |
+| `SYS_LOB0001300840C00003$$` | `PMJJBY_JANSURAKSHA_COI.COI` | tiny |
+
+  Their `SYS_IL...` LOB indexes move automatically with the LOB; they cannot be rebuilt directly (ORA-02327).
+- **Indexes:** several are reverse-key (`NORMAL/REV`) or function-based; `REBUILD` keeps both properties. Three are `PARALLEL 8` (`SI_CBS_TXN_MASTER_IDX7`, `INDEX2`, `PM_SCHEMES_WRONG_IDX3`): the script restores that degree after rebuilding.
+
+### 12.5 Tables with no segment
+
+`IIBARCH.API_PROCESS_DETAILS_2021_2` (0 rows, 3 extended `VARCHAR2(32767)` columns) and `SBIARCH.PMSBY_CIF_DISABILITY_LATEST` (0 rows, one function-based index) show `SEGMENT_CREATED = NO`. They do not appear in `dba_segments`, but they belong to NEW1. `DROP TABLESPACE ... INCLUDING CONTENTS` would **silently drop them**, so they are moved like the others.
+
+### 12.6 Partition DEFAULT tablespaces (R6, R7, R10)
+
+13 partitioned tables still have NEW1 as their **default** tablespace, together with their LOB and local index defaults:
+
+| Owner | Tables |
+|---|---|
+| IIBARCH | `API_DETAILS_23C`, `API_DETAILS_CLOB_2023C`, `API_PROCESS_DET_2024_1C`, `ORCH_API_DETAILS_2024_1C`, `ORCH_API_DETAILS_CLOB_24_1C` |
+| SBIARCH | `SI_TRANS_DB_2025CC`, `SI_TRANS_DETAILS_2025CC`, `INTERNAL_TRANS_DB_2025CC`, `INTERNAL_TRANS_DETAILS_2025CC` |
+| SBISI | `SI_TRANS_DB`, `SI_TRANS_DETAILS`, `INTERNAL_TRANS_DB`, `INTERNAL_TRANS_DETAILS` |
+
+The `SYS_P...` partition names show these are **interval-partitioned**: each new partition is created in the default tablespace. IIBARCH and SBIARCH load data daily, so new partitions can keep landing in NEW1. This is also where the 21 index partitions came from: they are local index partitions of `SI_TRANS_DB`, `SI_TRANS_DETAILS`, `INTERNAL_TRANS_DB` and `INTERNAL_TRANS_DETAILS` whose table partitions are in `IIB_ARCH_TBS` but whose index partitions followed the NEW1 default. All 21 are empty.
+
+**The defaults must be changed first**, otherwise NEW1 fills again and cannot be dropped.
+
+### 12.7 Who is using the data (R9)
+
+| Owner | Account | Default tablespace | Sessions | DML |
+|---|---|---|---|---|
+| SBISI | **LOCKED** since 10-Sep-2026 | IIB_ARCH_TBS_NEW1 | none | none |
+| SBIARCH | OPEN | ARCH_TBS | none at the time | about 300 M inserts, 484 M deletes |
+| IIBARCH | OPEN | IIB_ARCH_TBS_NEW4 | none at the time | about 2 billion inserts, 32 billion deletes |
+
+So SBISI is dormant and can be moved **offline** (faster, no online-move overhead). SBIARCH and IIBARCH tables are moved **ONLINE**. These heap tables are not HCC-compressed, so the Part 2 caution about HCC and `ONLINE` does not apply. SBISI's default tablespace must also be changed before the drop.
+
+Recycle bin: 0 objects in NEW1.
+
+## 13. Round 3: the move procedure
+
+### 13.1 Decisions
+
+| Item | Decision | Reason |
+|---|---|---|
+| Destination | `IIB_ARCH_TBS` | 1,173 GB free; 467 GB fits, leaving about 700 GB |
+| SBISI tables | `MOVE` offline, no `UPDATE INDEXES` | locked schema; indexes are rebuilt once, directly into the destination (S4) |
+| SBIARCH / IIBARCH tables | `MOVE ONLINE` | active owners; indexes stay valid |
+| LOBs | moved in the same `MOVE` with `STORE AS SECUREFILE (TABLESPACE ...)` | one rebuild per table |
+| Indexes | `REBUILD TABLESPACE ... PARALLEL 8` (`ONLINE` for non-SBISI), then original degree restored | `UPDATE INDEXES` alone would leave them in NEW1 |
+| Parallel degree | reset to `NOPARALLEL` / original after each statement | `PARALLEL` on `MOVE`/`REBUILD` changes the object's default degree permanently |
+| Order | biggest blockers first | frees the most files early in case the work is stopped |
+| End state | `DROP TABLESPACE` (no resize) | only 467 GB of 22,923 GB is in use |
+
+### 13.2 Steps
+
+Generate all four scripts first (section 13 of the SQL file), read them, then run in this order:
+
+1. **S1 `s1_defaults.sql`**: repoint table, LOB and index partition defaults to the tablespace of each table's newest partition. Run first so nothing new lands in NEW1.
+2. **S2 `s2_index_partitions.sql`**: rebuild the 21 empty index partitions into `IIB_ARCH_TBS`.
+3. **Test** one small table from S3, for example `SBISI.STATE_LANGUAGE_MAP` (37 rows), and its indexes from S4. Check that both finish and the indexes are `VALID`.
+4. **S3 `s3_tables.sql`**: move the tables, starting with `REF_INTERNAL_TRANS_DB_2020`, `_2019`, `EVC_UNIQUE_REQUEST_ID_ARC2`, `SIFE_SESSION`, `SI_TXN_LOG`, `SBISI_AUDIT`. SBISI indexes are `UNUSABLE` from here until S4; that is acceptable because the schema is locked.
+5. **S4 `s4_indexes.sql`**: rebuild the indexes into `IIB_ARCH_TBS` and restore their degree.
+6. **S5**: `ALTER USER SBISI DEFAULT TABLESPACE IIB_ARCH_TBS;`
+7. **CHECK**: every count must be 0 and there must be no `UNUSABLE` indexes.
+8. **DROP**: `DROP TABLESPACE IIB_ARCH_TBS_NEW1;` without `INCLUDING CONTENTS`, so Oracle refuses (ORA-01549) if anything was missed. The datafiles are Oracle-managed in ASM (names like `iib_arch_tbs_new1.1552.1168552639`) and are deleted with the tablespace. Confirm with `v$asm_diskgroup` and `asmcmd ls ... | grep -i new1`.
+
+Expected result: about **22.9 TB** returned to `+ARCHDATA`, with about 467 GB added to `IIB_ARCH_TBS` (inside its existing free space).
+
+### 13.3 Example statements (what the generators produce)
+
+```sql
+-- S1
+ALTER TABLE SBISI.SI_TRANS_DB MODIFY DEFAULT ATTRIBUTES TABLESPACE IIB_ARCH_TBS;
+ALTER TABLE SBISI.SI_TRANS_DETAILS MODIFY DEFAULT ATTRIBUTES LOB (INPUT) (TABLESPACE IIB_ARCH_TBS);
+ALTER INDEX SBISI.SIDBN_IDX1 MODIFY DEFAULT ATTRIBUTES TABLESPACE IIB_ARCH_TBS;
+-- S2
+ALTER INDEX SBISI.SIDBN_IDX1 REBUILD PARTITION SYS_P42829 TABLESPACE IIB_ARCH_TBS;
+-- S3
+ALTER TABLE SBIARCH.REF_INTERNAL_TRANS_DB_2020 MOVE ONLINE TABLESPACE IIB_ARCH_TBS PARALLEL 8;
+ALTER TABLE SBIARCH.REF_INTERNAL_TRANS_DB_2020 NOPARALLEL;
+ALTER TABLE SBISI.PMJJBY_FILE_DATA MOVE TABLESPACE IIB_ARCH_TBS
+  LOB (FILE_UPLOAD) STORE AS SECUREFILE (TABLESPACE IIB_ARCH_TBS) PARALLEL 8;
+ALTER TABLE SBISI.PMJJBY_FILE_DATA NOPARALLEL;
+-- S4
+ALTER INDEX SBISI.SI_CBS_TXN_MASTER_IDX7 REBUILD TABLESPACE IIB_ARCH_TBS PARALLEL 8;
+ALTER INDEX SBISI.SI_CBS_TXN_MASTER_IDX7 PARALLEL 8;     -- its original degree
+ALTER INDEX SBISI.SIFE_SESSION1_PK REBUILD TABLESPACE IIB_ARCH_TBS PARALLEL 8;
+ALTER INDEX SBISI.SIFE_SESSION1_PK NOPARALLEL;
+```
+
+The real target tablespace in S1 comes from each table's newest partition (for IIBARCH tables it may be another tablespace, such as `IIB_ARCH_TBS_NEW4`); check the spooled file.
+
+### 13.4 Risks and open points
+
+| Item | Detail | What to do |
+|---|---|---|
+| Extended `VARCHAR2(32767)` columns | Hidden LOBs of `ORCH_API_DETAILS_2024_1C`, `API_PROCESS_DET_2024_1C`, `API_DETAILS_23C`, `API_DETAILS_CLOB_2023C`, `ORCH_API_DETAILS_CLOB_24_1C` and `API_PROCESS_DETAILS_2021_2` have NEW1 as default. `STORE AS` / `MODIFY DEFAULT ATTRIBUTES LOB` is not allowed for them (ORA-14692), so S1 and S3 skip them. They may follow the table default; not yet confirmed. | If `PLDEF` or `LOB` is not 0 in the CHECK, list the rows and decide per table. For the empty `API_PROCESS_DETAILS_2021_2`, dropping it (if IIBARCH confirms) is simplest. |
+| Redo volume | Moving 467 GB generates roughly that much redo. | Check FRA / archive destination space; run in batches. |
+| Data Guard | Not yet confirmed whether this database has a standby. | If it does, check standby apply lag between batches. |
+| Destination space | 1,173 GB free; about 700 GB left afterwards. | Check `dba_free_space` before S3. |
+| LOB compression (optional) | The two `FILE_UPLOAD` LOBs (97 GB) are uncompressed. | Add `COMPRESS HIGH` to their `STORE AS` clause only if Advanced Compression is licensed (section 8.8). |
+
+## 14. Status (3 Dec 2026)
+
+- Done: round 2 analysis (section 12), round 3 scripts (section 13 of the SQL file; also in `datafile_size_reclaim.txt`, "Round 3").
+- Next: run S1-S4 generators and review their output; run S1, S2, the test table, S3, S4, S5; CHECK; DROP; record the ASM free space before and after.
+- Open: Data Guard standby (yes/no); behaviour of the extended-column hidden LOB defaults after S1.
