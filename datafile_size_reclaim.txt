@@ -1547,3 +1547,101 @@ DIGI_LOCK_EXCEPTION_ARC2       TABLE                          ASSM       IIBARCH
 EVC_UNIQUE_REQUEST_ID_ARC2     TABLE                          ASSM       IIBARCH
 
 361 rows selected.
+
+
+=====================================================================================================
+------------------------- Round 2: queries for the remaining objects (3 Dec 2026) -------------------
+Run in PDB ARCHSI as SYSDBA. Paste the output below the "OUTPUT" line at the end of this section.
+R4 reads dba_extents and will be slow.
+=====================================================================================================
+
+SET LINES 250 PAGES 1000 TRIMSPOOL ON
+COL owner FOR a10
+COL segment_name FOR a32
+COL partition_name FOR a30
+COL table_name FOR a32
+COL index_name FOR a32
+COL column_name FOR a30
+COL machine FOR a30
+COL program FOR a30
+DEFINE src=IIB_ARCH_TBS_NEW1
+SPOOL new1_round2.txt
+
+PROMPT R1. Tablespace now
+SELECT COUNT(*) files, ROUND(SUM(bytes)/1024/1024/1024) alloc_gb FROM dba_data_files WHERE tablespace_name='&src';
+SELECT COUNT(*) segs, ROUND(SUM(bytes)/1024/1024/1024,1) used_gb FROM dba_segments WHERE tablespace_name='&src';
+SELECT tablespace_name, ROUND(SUM(bytes)/1024/1024/1024) free_gb FROM dba_free_space
+WHERE tablespace_name IN ('IIB_ARCH_TBS','&src') GROUP BY tablespace_name;
+
+PROMPT R2. Size by owner and type
+SELECT owner, segment_type, COUNT(*) segs, ROUND(SUM(bytes)/1024/1024/1024,2) gb
+FROM dba_segments WHERE tablespace_name='&src' GROUP BY owner, segment_type ORDER BY gb DESC;
+
+PROMPT R3. Top 40 segments
+SELECT owner, segment_name, partition_name, segment_type, ROUND(bytes/1024/1024/1024,2) gb
+FROM dba_segments WHERE tablespace_name='&src' ORDER BY bytes DESC FETCH FIRST 40 ROWS ONLY;
+
+PROMPT R4. Current blockers (6C)
+SELECT owner, segment_name, partition_name, segment_type, COUNT(*) files_blocked
+FROM (SELECT e.*, ROW_NUMBER() OVER (PARTITION BY file_id ORDER BY block_id DESC) rn
+      FROM dba_extents e WHERE tablespace_name='&src')
+WHERE rn=1 GROUP BY owner, segment_name, partition_name, segment_type ORDER BY files_blocked DESC;
+
+PROMPT R5. Tables: compression, LONG / extended columns, deferred segments
+SELECT t.owner, t.table_name, t.compression, t.compress_for, t.iot_type, t.temporary,
+       t.segment_created, t.num_rows, t.last_analyzed, TRIM(t.degree) deg,
+       (SELECT COUNT(*) FROM dba_tab_columns c WHERE c.owner=t.owner AND c.table_name=t.table_name
+          AND c.data_type IN ('LONG','LONG RAW')) long_cols,
+       (SELECT COUNT(*) FROM dba_tab_columns c WHERE c.owner=t.owner AND c.table_name=t.table_name
+          AND c.data_type IN ('VARCHAR2','NVARCHAR2','RAW') AND c.data_length>4000) ext_cols
+FROM dba_tables t WHERE t.tablespace_name='&src' ORDER BY t.owner, t.table_name;
+
+PROMPT R6. The 4 LOBs
+SELECT l.owner, l.table_name, l.column_name, l.segment_name, l.securefile, l.compression,
+       l.deduplication, l.in_row, c.data_type, c.data_length, t.tablespace_name table_ts
+FROM dba_lobs l
+JOIN dba_tab_columns c ON c.owner=l.owner AND c.table_name=l.table_name AND c.column_name=l.column_name
+JOIN dba_tables t ON t.owner=l.owner AND t.table_name=l.table_name
+WHERE l.tablespace_name='&src';
+
+PROMPT R7. Index partitions and where their table partitions are
+SELECT ip.index_owner, ip.index_name, ip.partition_name, pi.locality, i.table_name,
+       tp.tablespace_name table_part_ts, ROUND(s.bytes/1024/1024) mb
+FROM dba_ind_partitions ip
+JOIN dba_indexes i       ON i.owner=ip.index_owner AND i.index_name=ip.index_name
+JOIN dba_part_indexes pi ON pi.owner=ip.index_owner AND pi.index_name=ip.index_name
+LEFT JOIN dba_tab_partitions tp ON tp.table_owner=i.table_owner AND tp.table_name=i.table_name
+                               AND tp.partition_name=ip.partition_name
+LEFT JOIN dba_segments s ON s.owner=ip.index_owner AND s.segment_name=ip.index_name
+                        AND s.partition_name=ip.partition_name
+WHERE ip.tablespace_name='&src' ORDER BY ip.index_name, ip.partition_name;
+
+PROMPT R8. Indexes that need special handling (not NORMAL, not VALID, compressed, parallel)
+SELECT owner, index_name, table_name, index_type, uniqueness, compression, status, TRIM(degree) deg
+FROM dba_indexes WHERE tablespace_name='&src'
+AND (index_type<>'NORMAL' OR status<>'VALID' OR compression<>'DISABLED' OR TRIM(degree) NOT IN ('1','0'));
+
+PROMPT R9. Is SBISI in use?
+EXEC DBMS_STATS.FLUSH_DATABASE_MONITORING_INFO;
+SELECT table_owner, COUNT(*) tabs_changed, MAX(timestamp) last_dml,
+       SUM(inserts) ins, SUM(updates) upd, SUM(deletes) del
+FROM dba_tab_modifications WHERE table_owner IN ('SBISI','SBIARCH','IIBARCH') GROUP BY table_owner;
+SELECT username, status, machine, program, COUNT(*) sessions FROM v$session
+WHERE username IN ('SBISI','SBIARCH','IIBARCH') GROUP BY username, status, machine, program;
+SELECT username, account_status, default_tablespace, lock_date FROM dba_users
+WHERE username IN ('SBISI','SBIARCH','IIBARCH');
+
+PROMPT R10. Other things that still reference NEW1
+SELECT COUNT(*) recyclebin_objs FROM dba_recyclebin WHERE ts_name='&src';
+SELECT owner, table_name name, 'PART_TABLE_DEFAULT' what FROM dba_part_tables WHERE def_tablespace_name='&src'
+UNION ALL
+SELECT owner, index_name, 'PART_INDEX_DEFAULT' FROM dba_part_indexes WHERE def_tablespace_name='&src';
+SPOOL OFF
+
+Also answer (not covered by the queries):
+ Q1. Is SBISI a live application or an archive copy? Can its tables be locked against DML for a few minutes each?
+ Q2. Is there a Data Guard standby for this database?
+ Q3. Destination for SBISI objects: IIB_ARCH_TBS, or SBISI's own tablespace?
+
+------------------------------------------- OUTPUT --------------------------------------------------
+
