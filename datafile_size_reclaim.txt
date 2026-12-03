@@ -1644,4 +1644,650 @@ Also answer (not covered by the queries):
  Q3. Destination for SBISI objects: IIB_ARCH_TBS, or SBISI's own tablespace?
 
 ------------------------------------------- OUTPUT --------------------------------------------------
+SQL>
+PROMPT R1. Tablespace now
+R1. Tablespace now
+SELECT COUNT(*) files, ROUND(SUM(bytes)/1024/1024/1024) alloc_gb FROM dba_data_files WHERE tablespace_name='&src';
+old   1: SELECT COUNT(*) files, ROUND(SUM(bytes)/1024/1024/1024) alloc_gb FROM dba_data_files WHERE tablespace_name='&src'
+new   1: SELECT COUNT(*) files, ROUND(SUM(bytes)/1024/1024/1024) alloc_gb FROM dba_data_files WHERE tablespace_name='IIB_ARCH_TBS_NEW1'
+SELECT COUNT(*) segs, ROUND(SUM(bytes)/1024/1024/1024,1) used_gb FROM dba_segments WHERE tablespace_name='&src';
+SELECT tablespace_name, ROUND(SUM(bytes)/1024/1024/1024) free_gb FROM dba_free_space
+WHERE tablespace_name IN ('IIB_ARCH_TBS','&src') GROUP BY tablespace_name;
+
+     FILES   ALLOC_GB
+---------- ----------
+       740      22923
+
+SQL> old   1: SELECT COUNT(*) segs, ROUND(SUM(bytes)/1024/1024/1024,1) used_gb FROM dba_segments WHERE tablespace_name='&src'
+new   1: SELECT COUNT(*) segs, ROUND(SUM(bytes)/1024/1024/1024,1) used_gb FROM dba_segments WHERE tablespace_name='IIB_ARCH_TBS_NEW1'
+
+      SEGS    USED_GB
+---------- ----------
+       361      467.1
+
+SQL>   2  old   2: WHERE tablespace_name IN ('IIB_ARCH_TBS','&src') GROUP BY tablespace_name
+new   2: WHERE tablespace_name IN ('IIB_ARCH_TBS','IIB_ARCH_TBS_NEW1') GROUP BY tablespace_name
+
+TABLESPACE_NAME                   FREE_GB
+------------------------------ ----------
+IIB_ARCH_TBS_NEW1                   22455
+IIB_ARCH_TBS                         1173
+
+PROMPT R2. Size by owner and type
+R2. Size by owner and type
+SELECT owner, segment_type, COUNT(*) segs, ROUND(SUM(bytes)/1024/1024/1024,2) gb
+  2  FROM dba_segments WHERE tablespace_name='&src' GROUP BY owner, segment_type ORDER BY gb DESC;
+old   2: FROM dba_segments WHERE tablespace_name='&src' GROUP BY owner, segment_type ORDER BY gb DESC
+new   2: FROM dba_segments WHERE tablespace_name='IIB_ARCH_TBS_NEW1' GROUP BY owner, segment_type ORDER BY gb DESC
+
+OWNER      SEGMENT_TYPE                         SEGS         GB
+---------- ------------------------------ ---------- ----------
+SBISI      TABLE                                 125     237.19
+SBISI      INDEX                                 203     107.86
+SBISI      LOBSEGMENT                              4      96.58
+SBIARCH    TABLE                                   2      25.41
+IIBARCH    TABLE                                   2        .06
+SBISI      LOBINDEX                                4          0
+SBISI      INDEX PARTITION                        21          0
+
+7 rows selected.
+
+PROMPT R3. Top 40 segments
+R3. Top 40 segments
+SELECT owner, segment_name, partition_name, segment_type, ROUND(bytes/1024/1024/1024,2) gb
+  2  FROM dba_segments WHERE tablespace_name='&src' ORDER BY bytes DESC FETCH FIRST 40 ROWS ONLY;
+old   2: FROM dba_segments WHERE tablespace_name='&src' ORDER BY bytes DESC FETCH FIRST 40 ROWS ONLY
+new   2: FROM dba_segments WHERE tablespace_name='IIB_ARCH_TBS_NEW1' ORDER BY bytes DESC FETCH FIRST 40 ROWS ONLY
+
+OWNER      SEGMENT_NAME                     PARTITION_NAME                 SEGMENT_TYPE                           GB
+---------- -------------------------------- ------------------------------ ------------------------------ ----------
+SBISI      SYS_LOB0001301110C00002$$                                       LOBSEGMENT                          73.66
+SBISI      SBISI_AUDIT                                                     TABLE                                40.3
+SBISI      SI_TXN_LOG                                                      TABLE                               26.23
+SBISI      SIFE_SESSION                                                    TABLE                               25.93
+SBISI      PMSBY_TXN_MASTER                                                TABLE                                25.9
+SBISI      PMSBY_CIF_MASTER                                                TABLE                               25.46
+SBISI      SYS_LOB0001301113C00002$$                                       LOBSEGMENT                          22.92
+SBISI      SIFE_SESSION1_PK                                                INDEX                               21.22
+SBIARCH    REF_INTERNAL_TRANS_DB_2019                                      TABLE                               19.84
+SBISI      PMRENEWAL_BGL_EXTRACT                                           TABLE                                17.2
+SBISI      PMSBY_CIF_NOMINEE                                               TABLE                               11.51
+SBISI      PMSBY_JS_FEED_MASTER                                            TABLE                               11.34
+SBISI      PMJJBY_TXN_MASTER                                               TABLE                               11.06
+SBISI      PMSBY_AC_MASTER                                                 TABLE                                9.69
+SBISI      PMJJBY_CIF_MASTER                                               TABLE                                9.18
+SBISI      PK_SBISI_AUDIT                                                  INDEX                                 8.3
+SBISI      SI_TXN_LOG_INDEX1                                               INDEX                                8.08
+SBISI      SI_TXN_LOG_INDEX2                                               INDEX                                8.04
+SBISI      PMSBY_DEL_DETAILS                                               TABLE                                6.05
+SBIARCH    REF_INTERNAL_TRANS_DB_2020                                      TABLE                                5.56
+SBISI      PMSBY_JS_FEED_MASTER_IDX_25_2                                   INDEX                                5.31
+SBISI      IDX_AUDIT                                                       INDEX                                4.89
+SBISI      PMJJBY_RNWL_BGL_EXTRACT_INDEX1                                  INDEX                                4.61
+SBISI      PMSBY_JS_FEED_MASTER_IDX_25_1                                   INDEX                                4.56
+SBISI      PMSBY_TXN_MASTER_25_PK1                                         INDEX                                4.44
+SBISI      PMSBY_AC_MASTER_25_PK1                                          INDEX                                4.44
+SBISI      PMSBY_CIF_NOMINEE_25_PK1                                        INDEX                                4.44
+SBISI      PMSBY_CIF_MASTER_25_PK1                                         INDEX                                4.44
+SBISI      PMJJBY_CIF_NOMINEE                                              TABLE                                4.25
+SBISI      PMJJBY_JS_FEED_MASTER                                           TABLE                                3.81
+SBISI      PMJJBY_DEL_DETAILS                                              TABLE                                3.61
+SBISI      PMJJBY_AC_MASTER                                                TABLE                                3.31
+SBISI      PMRNWL_BGL_EXTRACT_IDX_1                                        INDEX                                3.19
+SBISI      PMSBY_TXN_MASTER_IDX_25_13                                      INDEX                                2.82
+SBISI      PMSBY_CIF_MASTER_25_UK1                                         INDEX                                2.75
+SBISI      PMRNWL_BGL_EXTRACT_IDX_2                                        INDEX                                2.44
+SBISI      PMJJBY_JS_FEED_MASTER_IDX_25_2                                  INDEX                                1.81
+SBISI      PMJJBY_JS_FEED_MASTER_IDX_25_1                                  INDEX                                1.56
+SBISI      PMJJBY_TXN_MASTER_PK_25_1                                       INDEX                                 1.5
+SBISI      PMJJBY_CIF_MASTER_PK_25_1                                       INDEX                                 1.5
+
+40 rows selected.
+
+PROMPT R4. Current blockers (6C)
+R4. Current blockers (6C)
+SELECT owner, segment_name, partition_name, segment_type, COUNT(*) files_blocked
+FROM (SELECT e.*, ROW_NUMBER() OVER (PARTITION BY file_id ORDER BY block_id DESC) rn
+      FROM dba_extents e WHERE tablespace_name='&src')
+  4  WHERE rn=1 GROUP BY owner, segment_name, partition_name, segment_type ORDER BY files_blocked DESC;
+old   3:       FROM dba_extents e WHERE tablespace_name='&src')
+new   3:       FROM dba_extents e WHERE tablespace_name='IIB_ARCH_TBS_NEW1')
+
+OWNER      SEGMENT_NAME                     PARTITION_NAME                 SEGMENT_TYPE                   FILES_BLOCKED
+---------- -------------------------------- ------------------------------ ------------------------------ -------------
+SBIARCH    REF_INTERNAL_TRANS_DB_2020                                      TABLE                                    246
+SBIARCH    REF_INTERNAL_TRANS_DB_2019                                      TABLE                                    193
+SBISI      SIFE_SESSION                                                    TABLE                                     85
+SBISI      SI_TXN_LOG                                                      TABLE                                     53
+SBISI      SBISI_AUDIT                                                     TABLE                                     42
+IIBARCH    EVC_UNIQUE_REQUEST_ID_ARC2                                      TABLE                                     35
+SBISI      SIFE_SESSION1_PK                                                INDEX                                     31
+SBISI      PK_SBISI_AUDIT                                                  INDEX                                      8
+SBISI      PMSBY_CIF_MASTER                                                TABLE                                      4
+SBISI      PMSBY_TXN_MASTER_25_PK1                                         INDEX                                      3
+SBISI      REQUEST_ATTEMPTED                                               INDEX                                      2
+SBISI      PMSBY_RENEWAL_PUSHDATA_PK                                       INDEX                                      1
+SBISI      PMSBY_JS_FEED_MASTER                                            TABLE                                      1
+SBISI      PMJJBY_FILE_DATA                                                TABLE                                      1
+SBISI      SYS_LOB0001301113C00002$$                                       LOBSEGMENT                                 1
+SBISI      CIF_SUBDIST_MAP_NEW_UK1                                         INDEX                                      1
+SBISI      PMSBY_TXN_MASTER                                                TABLE                                      1
+SBISI      PMJJBY_MASTER_CLAIM_PK                                          INDEX                                      1
+SBISI      PMSCHEME_INTIMATION_MASTER_IDX                                  INDEX                                      1
+SBISI      PMSBY_CLAIM_TXN_PK1                                             INDEX                                      1
+SBISI      PMJJBY_RENEWAL_PUSHDATA_PK                                      INDEX                                      1
+
+21 rows selected.
+
+PROMPT R5. Tables: compression, LONG / extended columns, deferred segments
+R5. Tables: compression, LONG / extended columns, deferred segments
+SQL> SELECT t.owner, t.table_name, t.compression, t.compress_for, t.iot_type, t.temporary,
+       t.segment_created, t.num_rows, t.last_analyzed, TRIM(t.degree) deg,
+       (SELECT COUNT(*) FROM dba_tab_columns c WHERE c.owner=t.owner AND c.table_name=t.table_name
+          AND c.data_type IN ('LONG','LONG RAW')) long_cols,
+       (SELECT COUNT(*) FROM dba_tab_columns c WHERE c.owner=t.owner AND c.table_name=t.table_name
+          AND c.data_type IN ('VARCHAR2','NVARCHAR2','RAW') AND c.data_length>4000) ext_cols
+  7  FROM dba_tables t WHERE t.tablespace_name='&src' ORDER BY t.owner, t.table_name;
+old   7: FROM dba_tables t WHERE t.tablespace_name='&src' ORDER BY t.owner, t.table_name
+new   7: FROM dba_tables t WHERE t.tablespace_name='IIB_ARCH_TBS_NEW1' ORDER BY t.owner, t.table_name
+
+OWNER      TABLE_NAME                       COMPRESS COMPRESS_FOR                   IOT_TYPE     T SEG   NUM_ROWS LAST_ANAL DEG         LONG_COLS   EXT_COLS
+---------- -------------------------------- -------- ------------------------------ ------------ - --- ---------- --------- ---------- ---------- ----------
+IIBARCH    API_PROCESS_DETAILS_2021_2       DISABLED                                             N NO           0 23-APR-24 1                   0          3
+IIBARCH    DIGI_LOCK_EXCEPTION_ARC2         DISABLED                                             N YES         57 24-APR-24 1                   0          0
+IIBARCH    EVC_UNIQUE_REQUEST_ID_ARC2       DISABLED                                             N YES     540600 24-APR-24 1                   0          0
+SBIARCH    PMSBY_CIF_DISABILITY_LATEST      DISABLED                                             N NO           0 26-JUL-25 1                   0          0
+SBIARCH    REF_INTERNAL_TRANS_DB_2019       DISABLED                                             N YES  604300120 30-JUL-25 1                   0          0
+SBIARCH    REF_INTERNAL_TRANS_DB_2020       DISABLED                                             N YES  168477014 30-JUL-25 1                   0          0
+SBISI      BRANCH_MASTER_DATA               DISABLED                                             N YES      23436 07-JUL-25 1                   0          0
+SBISI      BRHM_BID_NEW                     DISABLED                                             N YES      30780 07-JUL-25 1                   0          0
+SBISI      BRHM_FILE_MASTER                 DISABLED                                             N YES       1014 07-JUL-25 1                   0          0
+SBISI      CBS_ERR_MAP                      DISABLED                                             N YES       6406 07-JUL-25 1                   0          0
+SBISI      CBS_ID_MAPPER                    DISABLED                                             N YES         38 07-JUL-25 1                   0          0
+SBISI      CIF_CENSUS_ADRMAP                DISABLED                                             N YES     677455 07-JUL-25 1                   0          0
+SBISI      CIF_CITY_MAP                     DISABLED                                             N YES        469 07-JUL-25 1                   0          0
+SBISI      CIF_DIST_MAP                     DISABLED                                             N YES        661 07-JUL-25 1                   0          0
+SBISI      CIF_STATE_MAP                    DISABLED                                             N YES         38 07-JUL-25 1                   0          0
+SBISI      CIF_SUBDIST_MAP                  DISABLED                                             N YES       6908 07-JUL-25 1                   0          0
+SBISI      DWH_RECON_TABLES                 DISABLED                                             N YES         29 07-JUL-25 1                   0          0
+SBISI      ERROR_CODE_MAPPER                DISABLED                                             N YES        738 07-JUL-25 1                   0          0
+SBISI      FI_TXN_LOG_NEW                   DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      GENERIC_API_PRODUCT_PARAMETER    DISABLED                                             N YES        204 07-JUL-25 1                   0          0
+SBISI      JANSURAKSHA_CLAIM_STATUS         DISABLED                                             N YES          4 07-JUL-25 1                   0          0
+SBISI      OPL_URN_DUPLICATE_RECORDS        DISABLED                                             N YES     639420 07-JUL-25 1                   0          0
+SBISI      PMJJBY_AC_MASTER                 DISABLED                                             N YES   38363885 07-JUL-25 1                   0          0
+SBISI      PMJJBY_CERTIFICATE_DATA          DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMJJBY_CIF_GUARDIAN              DISABLED                                             N YES     452378 07-JUL-25 1                   0          0
+SBISI      PMJJBY_CIF_MASTER                DISABLED                                             N YES   38363885 07-JUL-25 1                   0          0
+SBISI      PMJJBY_CIF_NOMINEE               DISABLED                                             N YES   38363618 07-JUL-25 1                   0          0
+SBISI      PMJJBY_CLAIM_STATUS_DETAILS      DISABLED                                             N YES      26636 07-JUL-25 1                   0          0
+SBISI      PMJJBY_CLAIM_TXN                 DISABLED                                             N YES     102060 07-JUL-25 1                   0          0
+SBISI      PMJJBY_DEL_CLAIM                 DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMJJBY_DEL_DETAILS               DISABLED                                             N YES    5885815 07-JUL-25 1                   0          0
+SBISI      PMJJBY_DEL_LOG                   DISABLED                                             N YES    5885817 07-JUL-25 1                   0          0
+SBISI      PMJJBY_FILE_DATA                 DISABLED                                             N YES     263252 07-JUL-25 1                   0          0
+SBISI      PMJJBY_GST_FILE_DETAILS          DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMJJBY_GST_FILE_HISTORY          DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMJJBY_GST_FILE_MASTER           DISABLED                                             N YES       2944 07-JUL-25 1                   0          0
+SBISI      PMJJBY_HISTORY                   DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMJJBY_JANSURAKSHA_COI           DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMJJBY_JANSURAKSHA_DIY_DATA      DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMJJBY_JS_FEED_MASTER            DISABLED                                             N YES   38363863 07-JUL-25 1                   0          0
+SBISI      PMJJBY_MASTER_CLAIM              DISABLED                                             N YES      53860 07-JUL-25 1                   0          0
+SBISI      PMJJBY_MASTER_DATA               DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMJJBY_OTP_VALIDATOR             DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMJJBY_POLICY_MODIFY_TRACKER     DISABLED                                             N YES     552550 07-JUL-25 1                   0          0
+SBISI      PMJJBY_REJECTED_CLAIM            DISABLED                                             N YES          4 07-JUL-25 1                   0          0
+SBISI      PMJJBY_RENEWAL_MASTER            DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMJJBY_RENEWAL_MIS_DATA          DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMJJBY_RENEWAL_PUSHDATA          DISABLED                                             N YES      46491 07-JUL-25 1                   0          0
+SBISI      PMJJBY_RENEWAL_TXN_MASTER        DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMJJBY_RNWL_INELIGIBLE_DETAILS   DISABLED                                             N YES     411752 07-JUL-25 1                   0          0
+SBISI      PMJJBY_RNWL_INELIGIBLE_MASTER    DISABLED                                             N YES        649 07-JUL-25 1                   0          0
+SBISI      PMJJBY_STATEMENT                 DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMJJBY_TXN_MASTER                DISABLED                                             N YES   38363885 07-JUL-25 1                   0          0
+SBISI      PMRENEWAL_ACC                    DISABLED                                             N YES        160 07-JUL-25 1                   0          0
+SBISI      PMRENEWAL_BGL_EXTRACT            DISABLED                                             N YES  118637804 07-JUL-25 1                   0          0
+SBISI      PMRENEWAL_BGL_LOG                DISABLED                                             N YES        624 07-JUL-25 1                   0          0
+SBISI      PMRENEWAL_POSTING_ACC            DISABLED                                             N YES         36 07-JUL-25 1                   0          0
+SBISI      PMRENEWAL_TXN_RUN_AUDIT          DISABLED                                             N YES          1 07-JUL-25 1                   0          0
+SBISI      PMRENEWAL_TXN_RUN_MASTER         DISABLED                                             N YES        137 07-JUL-25 1                   0          0
+SBISI      PMSBY_AC_MASTER                  DISABLED                                             N YES  114586834 07-JUL-25 1                   0          0
+SBISI      PMSBY_AGGREGATOR                 DISABLED                                             N YES        142 07-JUL-25 1                   0          0
+SBISI      PMSBY_CERTIFICATE_DATA           DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMSBY_CIF_DISABILITY             DISABLED                                             N YES     255565 07-JUL-25 1                   0          0
+SBISI      PMSBY_CIF_GUARDIAN               DISABLED                                             N YES     906757 07-JUL-25 1                   0          0
+SBISI      PMSBY_CIF_MASTER                 DISABLED                                             N YES  114586834 07-JUL-25 1                   0          0
+SBISI      PMSBY_CIF_NOMINEE                DISABLED                                             N YES  114586506 07-JUL-25 1                   0          0
+SBISI      PMSBY_CLAIM_STATUS_DETAILS       DISABLED                                             N YES       5507 07-JUL-25 1                   0          0
+SBISI      PMSBY_CLAIM_TXN                  DISABLED                                             N YES      55505 07-JUL-25 1                   0          0
+SBISI      PMSBY_DEL_CLAIM                  DISABLED                                             N YES        281 07-JUL-25 1                   0          0
+SBISI      PMSBY_DEL_DETAILS                DISABLED                                             N YES   11352270 07-JUL-25 1                   0          0
+SBISI      PMSBY_DEL_LOG                    DISABLED                                             N YES   11352270 07-JUL-25 1                   0          0
+SBISI      PMSBY_DISABILITY                 DISABLED                                             N YES          9 07-JUL-25 1                   0          0
+SBISI      PMSBY_FILE_DATA                  DISABLED                                             N YES      78980 07-JUL-25 1                   0          0
+SBISI      PMSBY_HISTORY                    DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMSBY_JANSURAKSHA_COI            DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMSBY_JANSURAKSHA_DIY_DATA       DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMSBY_JS_FEED_MASTER             DISABLED                                             N YES  114586810 07-JUL-25 1                   0          0
+SBISI      PMSBY_MASTER_CLAIM               DISABLED                                             N YES      17249 07-JUL-25 1                   0          0
+SBISI      PMSBY_MASTER_CTL                 DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMSBY_MASTER_DATA                DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMSBY_NOMINEE                    DISABLED                                             N YES         21 07-JUL-25 1                   0          0
+SBISI      PMSBY_OTP_VALIDATOR              DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMSBY_POLICY_MODIFY_TRACKER      DISABLED                                             N YES     375331 07-JUL-25 1                   0          0
+SBISI      PMSBY_REJECTED_CLAIM             DISABLED                                             N YES          7 07-JUL-25 1                   0          0
+SBISI      PMSBY_RENEWAL_MASTER             DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMSBY_RENEWAL_MIS_DATA           DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMSBY_RENEWAL_PUSHDATA           DISABLED                                             N YES     123604 07-JUL-25 1                   0          0
+SBISI      PMSBY_RENEWAL_TXN_MASTER         DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMSBY_RNWL_INELIGIBLE_DETAILS    DISABLED                                             N YES    1211366 07-JUL-25 1                   0          0
+SBISI      PMSBY_RNWL_INELIGIBLE_MASTER     DISABLED                                             N YES       1236 07-JUL-25 1                   0          0
+SBISI      PMSBY_STATEMENT                  DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMSBY_TXN_MASTER                 DISABLED                                             N YES  114586834 07-JUL-25 1                   0          0
+SBISI      PMSCHEME_CAUSE_MASTER            DISABLED                                             N YES          4 07-JUL-25 1                   0          0
+SBISI      PMSCHEME_DEATH_INTIMATION_LOG    DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMSCHEME_DOC_TYPE                DISABLED                                             N YES         62 07-JUL-25 1                   0          0
+SBISI      PMSCHEME_INTIMATION_MASTER       DISABLED                                             N YES     240386 07-JUL-25 1                   0          0
+SBISI      PMSCHEME_JANSURAKSHA_PARAMETER   DISABLED                                             N YES         20 07-JUL-25 1                   0          0
+SBISI      PMSCHEME_JS_UNPAID_DELETE_MASTER DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      PMSCHEME_QUERIED_CLAIM           DISABLED                                             N YES          8 07-JUL-25 1                   0          0
+SBISI      PMSCHEME_RENEWAL_MASTER          DISABLED                                             N YES        825 07-JUL-25 1                   0          0
+SBISI      PMSCHEME_THIRD_PARTY_RECON       DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      POLICY_MASTER_DATA               DISABLED                                             N YES          6 07-JUL-25 1                   0          0
+SBISI      RECONCILIATION_REASONS           DISABLED                                             N YES          9 07-JUL-25 1                   0          0
+SBISI      RECON_REJECTED                   DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      RECON_REVERSAL_AUDIT             DISABLED                                             N YES         29 07-JUL-25 1                   0          0
+SBISI      RECON_STATUS_MASTER              DISABLED                                             N YES         24 07-JUL-25 1                   0          0
+SBISI      RECON_STMT_TXN                   DISABLED                                             N YES         11 07-JUL-25 1                   0          0
+SBISI      REVERSAL_MASTER                  DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      SBISI_29061_DETAILS              DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      SBISI_29061_FILE_MASTER          DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      SBISI_AUDIT                      DISABLED                                             N YES  164818725 07-JUL-25 1                   0          0
+SBISI      SBISI_IP_ALLOW_DETAILS           DISABLED                                             N YES        156 07-JUL-25 1                   0          0
+SBISI      SBISI_IP_ALLOW_MASTER            DISABLED                                             N YES       2642 07-JUL-25 1                   0          0
+SBISI      SBISI_MENU_MASTER                DISABLED                                             N YES        269 07-JUL-25 1                   0          0
+SBISI      SBISI_MENU_ROLE_MAPPINGS         DISABLED                                             N YES         17 07-JUL-25 1                   0          0
+SBISI      SBISI_PARAMETER_MASTER           DISABLED                                             N YES         86 07-JUL-25 1                   0          0
+SBISI      SBISI_PREMIUM_MASTER             DISABLED                                             N YES         48 07-JUL-25 1                   0          0
+SBISI      SBISI_ROLE_MASTER                DISABLED                                             N YES          8 07-JUL-25 1                   0          0
+SBISI      SBISI_USER_ROLE_MAPPING          DISABLED                                             N YES        149 07-JUL-25 1                   0          0
+SBISI      SBI_SI_PYMT_MODE                 DISABLED                                             N YES         10 07-JUL-25 1                   0          0
+SBISI      SEQUENCE_MAPPING                 DISABLED                                             N YES         56 07-JUL-25 1                   0          0
+SBISI      SIFE_CR_AC_DETAILS               DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      SIFE_SESSION                     DISABLED                                             N YES  117527678 07-JUL-25 1                   0          0
+SBISI      SI_CBS_REVERSAL_MASTER           DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      SI_CBS_TXN_MASTER                DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      SI_PROD_BIG_TABLE_DEL_AUDIT      DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      SI_RECON_AUDIT                   DISABLED                                             N YES     121484 07-JUL-25 1                   0          0
+SBISI      SI_RECON_MASTER                  DISABLED                                             N YES       8367 07-JUL-25 1                   0          0
+SBISI      SI_TXN_DETAILS                   DISABLED                                             N YES          0 07-JUL-25 1                   0          0
+SBISI      SI_TXN_LOG                       DISABLED                                             N YES  203276504 07-JUL-25 1                   0          0
+SBISI      STATE_LANGUAGE_MAP               DISABLED                                             N YES         37 07-JUL-25 1                   0          0
+
+131 rows selected.
+
+PROMPT R6. The 4 LOBs
+R6. The 4 LOBs
+SQL> SELECT l.owner, l.table_name, l.column_name, l.segment_name, l.securefile, l.compression,
+  2         l.deduplication, l.in_row, c.data_type, c.data_length, t.tablespace_name table_ts
+  3  FROM dba_lobs l
+  4  JOIN dba_tab_columns c ON c.owner=l.owner AND c.table_name=l.table_name AND c.column_name=l.column_name
+  5  JOIN dba_tables t ON t.owner=l.owner AND t.table_name=l.table_name
+  6  WHERE l.tablespace_name='&src';
+old   6: WHERE l.tablespace_name='&src'
+new   6: WHERE l.tablespace_name='IIB_ARCH_TBS_NEW1'
+
+OWNER      TABLE_NAME                       COLUMN_NAME                    SEGMENT_NAME                     SEC COMPRE DEDUPLICATION   IN_
+---------- -------------------------------- ------------------------------ -------------------------------- --- ------ --------------- ---
+DATA_TYPE                                                                                                                        DATA_LENGTH TABLE_TS
+-------------------------------------------------------------------------------------------------------------------------------- ----------- ------------------------------
+SBIARCH    SI_TRANS_DETAILS_2025CC          INPUT                          SYS_LOB0001309441C00004$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000
+
+SBIARCH    SI_TRANS_DETAILS_2025CC          OUTPUT                         SYS_LOB0001309441C00005$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000
+
+SBIARCH    INTERNAL_TRANS_DETAILS_2025CC    INPUT                          SYS_LOB0001309451C00002$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000
+
+SBIARCH    INTERNAL_TRANS_DETAILS_2025CC    OUTPUT                         SYS_LOB0001309451C00003$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000
+
+IIBARCH    ORCH_API_DETAILS_2024_1C         EXCEPTION_DESC                 SYS_LOB0001205958C00004$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+IIBARCH    ORCH_API_DETAILS_2024_1C         INPUT_DATA                     SYS_LOB0001205958C00005$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+IIBARCH    ORCH_API_DETAILS_2024_1C         OUTPUT_DATA                    SYS_LOB0001205958C00006$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+IIBARCH    ORCH_API_DETAILS_2024_1C         DB_APPLICATION_NAME            SYS_LOB0001205958C00007$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+IIBARCH    ORCH_API_DETAILS_CLOB_24_1C      EXCEPTION_DESC                 SYS_LOB0001205976C00004$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+IIBARCH    ORCH_API_DETAILS_CLOB_24_1C      INPUT_DATA                     SYS_LOB0001205976C00005$$        YES HIGH   NO              YES
+CLOB                                                                                                                                    4000
+
+IIBARCH    ORCH_API_DETAILS_CLOB_24_1C      OUTPUT_DATA                    SYS_LOB0001205976C00006$$        YES HIGH   NO              YES
+CLOB                                                                                                                                    4000
+
+IIBARCH    ORCH_API_DETAILS_CLOB_24_1C      DB_APPLICATION_NAME            SYS_LOB0001205976C00007$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+IIBARCH    API_PROCESS_DET_2024_1C          REQUEST                        SYS_LOB0001204851C00002$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+IIBARCH    API_PROCESS_DET_2024_1C          RESPONSE                       SYS_LOB0001204851C00003$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+IIBARCH    API_PROCESS_DET_2024_1C          EXCEPTION_DESCRIPTION          SYS_LOB0001204851C00004$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+IIBARCH    API_DETAILS_23C                  EXCEPTION_DESC                 SYS_LOB0000927654C00004$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+IIBARCH    API_DETAILS_23C                  INPUT_DATA                     SYS_LOB0000927654C00005$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+IIBARCH    API_DETAILS_23C                  OUTPUT_DATA                    SYS_LOB0000927654C00006$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+IIBARCH    API_DETAILS_CLOB_2023C           EXCEPTION_DESC                 SYS_LOB0000933731C00004$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+IIBARCH    API_DETAILS_CLOB_2023C           INPUT_DATA                     SYS_LOB0000933731C00005$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000
+
+IIBARCH    API_DETAILS_CLOB_2023C           OUTPUT_DATA                    SYS_LOB0000933731C00006$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000
+
+IIBARCH    API_DETAILS_CLOB_2023C           DB_APPLICATION_NAME            SYS_LOB0000933731C00007$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767
+
+SBISI      INTERNAL_TRANS_DETAILS           INPUT                          SYS_LOB0001300776C00002$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000
+
+SBISI      INTERNAL_TRANS_DETAILS           OUTPUT                         SYS_LOB0001300776C00003$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000
+
+SBISI      SI_TRANS_DETAILS                 INPUT                          SYS_LOB0001300782C00004$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000
+
+SBISI      SI_TRANS_DETAILS                 OUTPUT                         SYS_LOB0001300782C00005$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000
+
+IIBARCH    API_PROCESS_DETAILS_2021_2       RESPONSE                       SYS_LOB0000561557C00002$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767 IIB_ARCH_TBS_NEW1
+
+IIBARCH    API_PROCESS_DETAILS_2021_2       EXCEPTION                      SYS_LOB0000561557C00003$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767 IIB_ARCH_TBS_NEW1
+
+IIBARCH    API_PROCESS_DETAILS_2021_2       REQUEST                        SYS_LOB0000561557C00007$$        YES NO     NO              YES
+VARCHAR2                                                                                                                               32767 IIB_ARCH_TBS_NEW1
+
+SBISI      PMSBY_JANSURAKSHA_COI            COI                            SYS_LOB0001300837C00003$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000 IIB_ARCH_TBS_NEW1
+
+SBISI      PMJJBY_JANSURAKSHA_COI           COI                            SYS_LOB0001300840C00003$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000 IIB_ARCH_TBS_NEW1
+
+SBISI      PMJJBY_FILE_DATA                 FILE_UPLOAD                    SYS_LOB0001301110C00002$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000 IIB_ARCH_TBS_NEW1
+
+SBISI      PMSBY_FILE_DATA                  FILE_UPLOAD                    SYS_LOB0001301113C00002$$        YES NO     NO              YES
+CLOB                                                                                                                                    4000 IIB_ARCH_TBS_NEW1
+
+
+33 rows selected.
+
+PROMPT R7. Index partitions and where their table partitions are
+R7. Index partitions and where their table partitions are
+SQL> SELECT ip.index_owner, ip.index_name, ip.partition_name, pi.locality, i.table_name,
+       tp.tablespace_name table_part_ts, ROUND(s.bytes/1024/1024) mb
+  3  FROM dba_ind_partitions ip
+  4  JOIN dba_indexes i       ON i.owner=ip.index_owner AND i.index_name=ip.index_name
+  5  JOIN dba_part_indexes pi ON pi.owner=ip.index_owner AND pi.index_name=ip.index_name
+  6  LEFT JOIN dba_tab_partitions tp ON tp.table_owner=i.table_owner AND tp.table_name=i.table_name
+  7                                 AND tp.partition_name=ip.partition_name
+  8  LEFT JOIN dba_segments s ON s.owner=ip.index_owner AND s.segment_name=ip.index_name
+  9                          AND s.partition_name=ip.partition_name
+ 10  WHERE ip.tablespace_name='&src' ORDER BY ip.index_name, ip.partition_name;
+old  10: WHERE ip.tablespace_name='&src' ORDER BY ip.index_name, ip.partition_name
+new  10: WHERE ip.tablespace_name='IIB_ARCH_TBS_NEW1' ORDER BY ip.index_name, ip.partition_name
+
+INDEX_OWNER                                                                                                                      INDEX_NAME                       PARTITION_NAME                 LOCALI TABLE_NAME
+-------------------------------------------------------------------------------------------------------------------------------- -------------------------------- ------------------------------ ------ --------------------------------
+TABLE_PART_TS                          MB
+------------------------------ ----------
+SBISI                                                                                                                            INT_DBN_IDX1                     SYS_P43849                     LOCAL  INTERNAL_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            INT_DBN_IDX1                     SYS_P47411                     LOCAL  INTERNAL_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            INT_DBN_IDX2                     SYS_P43849                     LOCAL  INTERNAL_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            INT_DBN_IDX2                     SYS_P47411                     LOCAL  INTERNAL_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            INT_DBN_IDX3                     SYS_P43849                     LOCAL  INTERNAL_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            INT_DBN_IDX3                     SYS_P47411                     LOCAL  INTERNAL_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            INT_DETAILSN_IDX1                SYS_P47381                     LOCAL  INTERNAL_TRANS_DETAILS
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            INT_DETAILSN_IDX2                SYS_P47381                     LOCAL  INTERNAL_TRANS_DETAILS
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            SIDBN_IDX1                       SYS_P42829                     LOCAL  SI_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            SIDBN_IDX1                       SYS_P43804                     LOCAL  SI_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            SIDBN_IDX1                       SYS_P47406                     LOCAL  SI_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            SIDBN_IDX2                       SYS_P42829                     LOCAL  SI_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            SIDBN_IDX2                       SYS_P43804                     LOCAL  SI_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            SIDBN_IDX2                       SYS_P47406                     LOCAL  SI_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            SIDBN_IDX3                       SYS_P42829                     LOCAL  SI_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            SIDBN_IDX3                       SYS_P43804                     LOCAL  SI_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            SIDBN_IDX3                       SYS_P47406                     LOCAL  SI_TRANS_DB
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            SIDETAILSN_IDX1                  SYS_P35539                     LOCAL  SI_TRANS_DETAILS
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            SIDETAILSN_IDX1                  SYS_P47405                     LOCAL  SI_TRANS_DETAILS
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            SIDETAILSN_IDX2                  SYS_P35539                     LOCAL  SI_TRANS_DETAILS
+IIB_ARCH_TBS                            0
+
+SBISI                                                                                                                            SIDETAILSN_IDX2                  SYS_P47405                     LOCAL  SI_TRANS_DETAILS
+IIB_ARCH_TBS                            0
+
+
+21 rows selected.
+
+SQL> col INDEX_OWNER for a30
+SQL> /
+old  10: WHERE ip.tablespace_name='&src' ORDER BY ip.index_name, ip.partition_name
+new  10: WHERE ip.tablespace_name='IIB_ARCH_TBS_NEW1' ORDER BY ip.index_name, ip.partition_name
+
+INDEX_OWNER                    INDEX_NAME                       PARTITION_NAME                 LOCALI TABLE_NAME                       TABLE_PART_TS                          MB
+------------------------------ -------------------------------- ------------------------------ ------ -------------------------------- ------------------------------ ----------
+SBISI                          INT_DBN_IDX1                     SYS_P43849                     LOCAL  INTERNAL_TRANS_DB                IIB_ARCH_TBS                            0
+SBISI                          INT_DBN_IDX1                     SYS_P47411                     LOCAL  INTERNAL_TRANS_DB                IIB_ARCH_TBS                            0
+SBISI                          INT_DBN_IDX2                     SYS_P43849                     LOCAL  INTERNAL_TRANS_DB                IIB_ARCH_TBS                            0
+SBISI                          INT_DBN_IDX2                     SYS_P47411                     LOCAL  INTERNAL_TRANS_DB                IIB_ARCH_TBS                            0
+SBISI                          INT_DBN_IDX3                     SYS_P43849                     LOCAL  INTERNAL_TRANS_DB                IIB_ARCH_TBS                            0
+SBISI                          INT_DBN_IDX3                     SYS_P47411                     LOCAL  INTERNAL_TRANS_DB                IIB_ARCH_TBS                            0
+SBISI                          INT_DETAILSN_IDX1                SYS_P47381                     LOCAL  INTERNAL_TRANS_DETAILS           IIB_ARCH_TBS                            0
+SBISI                          INT_DETAILSN_IDX2                SYS_P47381                     LOCAL  INTERNAL_TRANS_DETAILS           IIB_ARCH_TBS                            0
+SBISI                          SIDBN_IDX1                       SYS_P42829                     LOCAL  SI_TRANS_DB                      IIB_ARCH_TBS                            0
+SBISI                          SIDBN_IDX1                       SYS_P43804                     LOCAL  SI_TRANS_DB                      IIB_ARCH_TBS                            0
+SBISI                          SIDBN_IDX1                       SYS_P47406                     LOCAL  SI_TRANS_DB                      IIB_ARCH_TBS                            0
+SBISI                          SIDBN_IDX2                       SYS_P42829                     LOCAL  SI_TRANS_DB                      IIB_ARCH_TBS                            0
+SBISI                          SIDBN_IDX2                       SYS_P43804                     LOCAL  SI_TRANS_DB                      IIB_ARCH_TBS                            0
+SBISI                          SIDBN_IDX2                       SYS_P47406                     LOCAL  SI_TRANS_DB                      IIB_ARCH_TBS                            0
+SBISI                          SIDBN_IDX3                       SYS_P42829                     LOCAL  SI_TRANS_DB                      IIB_ARCH_TBS                            0
+SBISI                          SIDBN_IDX3                       SYS_P43804                     LOCAL  SI_TRANS_DB                      IIB_ARCH_TBS                            0
+SBISI                          SIDBN_IDX3                       SYS_P47406                     LOCAL  SI_TRANS_DB                      IIB_ARCH_TBS                            0
+SBISI                          SIDETAILSN_IDX1                  SYS_P35539                     LOCAL  SI_TRANS_DETAILS                 IIB_ARCH_TBS                            0
+SBISI                          SIDETAILSN_IDX1                  SYS_P47405                     LOCAL  SI_TRANS_DETAILS                 IIB_ARCH_TBS                            0
+SBISI                          SIDETAILSN_IDX2                  SYS_P35539                     LOCAL  SI_TRANS_DETAILS                 IIB_ARCH_TBS                            0
+SBISI                          SIDETAILSN_IDX2                  SYS_P47405                     LOCAL  SI_TRANS_DETAILS                 IIB_ARCH_TBS                            0
+
+21 rows selected.
+
+PROMPT R8. Indexes that need special handling (not NORMAL, not VALID, compressed, parallel)
+R8. Indexes that need special handling (not NORMAL, not VALID, compressed, parallel)
+SELECT owner, index_name, table_name, index_type, uniqueness, compression, status, TRIM(degree) deg
+  2  FROM dba_indexes WHERE tablespace_name='&src'
+  3  AND (index_type<>'NORMAL' OR status<>'VALID' OR compression<>'DISABLED' OR TRIM(degree) NOT IN ('1','0'));
+old   2: FROM dba_indexes WHERE tablespace_name='&src'
+new   2: FROM dba_indexes WHERE tablespace_name='IIB_ARCH_TBS_NEW1'
+
+OWNER      INDEX_NAME                       TABLE_NAME                       INDEX_TYPE                  UNIQUENES COMPRESSION   STATUS   DEG
+---------- -------------------------------- -------------------------------- --------------------------- --------- ------------- -------- ----------------------------------------
+SBISI      SI_CBS_TXN_MASTER_IDX1           SI_CBS_TXN_MASTER                NORMAL/REV                  NONUNIQUE DISABLED      VALID    1
+SBISI      SI_CBS_TXN_MASTER_IDX3           SI_CBS_TXN_MASTER                NORMAL/REV                  NONUNIQUE DISABLED      VALID    1
+SBISI      SI_CBS_TXN_MASTER_IDX7           SI_CBS_TXN_MASTER                NORMAL                      NONUNIQUE DISABLED      VALID    8
+SBISI      SI_CBS_TXN_MASTER_IDX4           SI_CBS_TXN_MASTER                FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBISI      SI_CBS_TXN_MASTER_IDX5           SI_CBS_TXN_MASTER                FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBISI      REV_IDX1                         SI_TXN_DETAILS                   NORMAL/REV                  NONUNIQUE DISABLED      VALID    1
+SBISI      PMJJBY_CIF_GUARDIAN_IDX_25_11    PMJJBY_CIF_GUARDIAN              FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBISI      PMJJBY_CLAIM_STATUS_NDX1         PMJJBY_CLAIM_STATUS_DETAILS      NORMAL/REV                  UNIQUE    DISABLED      VALID    1
+SBISI      PMJJBY_DEL_LOG_IDX3              PMJJBY_DEL_LOG                   FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBISI      SYS_IL0001301110C00002$$         PMJJBY_FILE_DATA                 LOB                         UNIQUE    DISABLED      VALID    0
+SBISI      SYS_IL0001300840C00003$$         PMJJBY_JANSURAKSHA_COI           LOB                         UNIQUE    DISABLED      VALID    0
+SBISI      PMJJBY_MASTER_DATA_IDX_25_14     PMJJBY_MASTER_DATA               FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBISI      PMJJBY_MASTER_DATA_IDX_25_16     PMJJBY_MASTER_DATA               FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBISI      PMJJBY_MASTER_DATA_IDX_25_13     PMJJBY_MASTER_DATA               FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBIARCH    PMSBY_CIF_DISABILITY_IDX_23_1    PMSBY_CIF_DISABILITY_LATEST      FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBISI      PMSBY_CLAIM_STATUS_NDX1          PMSBY_CLAIM_STATUS_DETAILS       NORMAL/REV                  UNIQUE    DISABLED      VALID    1
+SBISI      PMSBY_DEL_LOG_IDX3               PMSBY_DEL_LOG                    FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBISI      INDEX2                           PMSBY_DEL_LOG                    NORMAL                      UNIQUE    DISABLED      VALID    8
+SBISI      SYS_IL0001301113C00002$$         PMSBY_FILE_DATA                  LOB                         UNIQUE    DISABLED      VALID    0
+SBISI      SYS_IL0001300837C00003$$         PMSBY_JANSURAKSHA_COI            LOB                         UNIQUE    DISABLED      VALID    0
+SBISI      PMSBY_STATEMENT_TRUNC_IND        PMSBY_STATEMENT                  FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBISI      BRHM_FILE_IDX2                   BRHM_FILE_MASTER                 FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBISI      SBISI_29061_DET_IDX2             SBISI_29061_DETAILS              FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBISI      SBISI_29061_DET_IDX3             SBISI_29061_DETAILS              FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBISI      SBISI_29061_FILE_IDX2            SBISI_29061_FILE_MASTER          FUNCTION-BASED NORMAL       NONUNIQUE DISABLED      VALID    1
+SBISI      PM_SCHEMES_WRONG_IDX3            SI_CBS_REVERSAL_MASTER           NORMAL                      NONUNIQUE DISABLED      VALID    8
+IIBARCH    SYS_IL0000561557C00002$$         API_PROCESS_DETAILS_2021_2       LOB                         UNIQUE    DISABLED      VALID    0
+IIBARCH    SYS_IL0000561557C00003$$         API_PROCESS_DETAILS_2021_2       LOB                         UNIQUE    DISABLED      VALID    0
+IIBARCH    SYS_IL0000561557C00007$$         API_PROCESS_DETAILS_2021_2       LOB                         UNIQUE    DISABLED      VALID    0
+
+29 rows selected.
+
+PROMPT R9. Is SBISI in use?
+R9. Is SBISI in use?
+SQL> EXEC DBMS_STATS.FLUSH_DATABASE_MONITORING_INFO;
+SELECT table_owner, COUNT(*) tabs_changed, MAX(timestamp) last_dml,
+       SUM(inserts) ins, SUM(updates) upd, SUM(deletes) del
+FROM dba_tab_modifications WHERE table_owner IN ('SBISI','SBIARCH','IIBARCH') GROUP BY table_owner;
+SELECT username, status, machine, program, COUNT(*) sessions FROM v$session
+WHERE username IN ('SBISI','SBIARCH','IIBARCH') GROUP BY username, status, machine, program;
+SELECT username, account_status, default_tablespace, lock_date FROM dba_users
+
+PL/SQL procedure successfully completed.
+
+SQL>   2    3
+TABLE_OWNER                                                                                                                      TABS_CHANGED LAST_DML         INS        UPD        DEL
+-------------------------------------------------------------------------------------------------------------------------------- ------------ --------- ---------- ---------- ----------
+SBIARCH                                                                                                                                    15 03-DEC-26  299543885       6348  484119608
+IIBARCH                                                                                                                                 24376 03-DEC-26 1990194746          0 3.1984E+10
+SBISI                                                                                                                                      12 03-DEC-26          0          0          0
+
+SQL>   2
+no rows selected
+
+SQL>   2  WHERE username IN ('SBISI','SBIARCH','IIBARCH');
+
+USERNAME                                                                                                                         ACCOUNT_STATUS                   DEFAULT_TABLESPACE             LOCK_DATE
+-------------------------------------------------------------------------------------------------------------------------------- -------------------------------- ------------------------------ ---------
+SBISI                                                                                                                            LOCKED                           IIB_ARCH_TBS_NEW1              10-SEP-26
+SBIARCH                                                                                                                          OPEN                             ARCH_TBS
+IIBARCH                                                                                                                          OPEN                             IIB_ARCH_TBS_NEW4
+
+PROMPT R10. Other things that still reference NEW1
+R10. Other things that still reference NEW1
+SELECT COUNT(*) recyclebin_objs FROM dba_recyclebin WHERE ts_name='&src';
+old   1: SELECT COUNT(*) recyclebin_objs FROM dba_recyclebin WHERE ts_name='&src'
+new   1: SELECT COUNT(*) recyclebin_objs FROM dba_recyclebin WHERE ts_name='IIB_ARCH_TBS_NEW1'
+SELECT owner, table_name name, 'PART_TABLE_DEFAULT' what FROM dba_part_tables WHERE def_tablespace_name='&src'
+UNION ALL
+SELECT owner, index_name, 'PART_INDEX_DEFAULT' FROM dba_part_indexes WHERE def_tablespace_name='&src';
+
+RECYCLEBIN_OBJS
+---------------
+              0
+
+SQL>   2    3  old   1: SELECT owner, table_name name, 'PART_TABLE_DEFAULT' what FROM dba_part_tables WHERE def_tablespace_name='&src'
+new   1: SELECT owner, table_name name, 'PART_TABLE_DEFAULT' what FROM dba_part_tables WHERE def_tablespace_name='IIB_ARCH_TBS_NEW1'
+old   3: SELECT owner, index_name, 'PART_INDEX_DEFAULT' FROM dba_part_indexes WHERE def_tablespace_name='&src'
+new   3: SELECT owner, index_name, 'PART_INDEX_DEFAULT' FROM dba_part_indexes WHERE def_tablespace_name='IIB_ARCH_TBS_NEW1'
+
+OWNER      NAME                                                                                                                             WHAT
+---------- -------------------------------------------------------------------------------------------------------------------------------- ------------------
+SBIARCH    SI_TRANS_DB_2025CC                                                                                                               PART_TABLE_DEFAULT
+SBIARCH    SI_TRANS_DETAILS_2025CC                                                                                                          PART_TABLE_DEFAULT
+SBIARCH    INTERNAL_TRANS_DETAILS_2025CC                                                                                                    PART_TABLE_DEFAULT
+SBIARCH    INTERNAL_TRANS_DB_2025CC                                                                                                         PART_TABLE_DEFAULT
+IIBARCH    API_DETAILS_23C                                                                                                                  PART_TABLE_DEFAULT
+IIBARCH    API_DETAILS_CLOB_2023C                                                                                                           PART_TABLE_DEFAULT
+IIBARCH    API_PROCESS_DET_2024_1C                                                                                                          PART_TABLE_DEFAULT
+IIBARCH    ORCH_API_DETAILS_2024_1C                                                                                                         PART_TABLE_DEFAULT
+IIBARCH    ORCH_API_DETAILS_CLOB_24_1C                                                                                                      PART_TABLE_DEFAULT
+SBISI      SI_TRANS_DB                                                                                                                      PART_TABLE_DEFAULT
+SBISI      INTERNAL_TRANS_DETAILS                                                                                                           PART_TABLE_DEFAULT
+SBISI      INTERNAL_TRANS_DB                                                                                                                PART_TABLE_DEFAULT
+SBISI      SI_TRANS_DETAILS                                                                                                                 PART_TABLE_DEFAULT
+SBIARCH    SYS_IL0001309441C00005$$                                                                                                         PART_INDEX_DEFAULT
+SBIARCH    SYS_IL0001309441C00004$$                                                                                                         PART_INDEX_DEFAULT
+SBIARCH    SYS_IL0001309451C00003$$                                                                                                         PART_INDEX_DEFAULT
+SBIARCH    SYS_IL0001309451C00002$$                                                                                                         PART_INDEX_DEFAULT
+IIBARCH    SYS_IL0000933731C00006$$                                                                                                         PART_INDEX_DEFAULT
+IIBARCH    SYS_IL0000933731C00005$$                                                                                                         PART_INDEX_DEFAULT
+IIBARCH    SYS_IL0001205976C00006$$                                                                                                         PART_INDEX_DEFAULT
+IIBARCH    SYS_IL0001205976C00005$$                                                                                                         PART_INDEX_DEFAULT
+SBISI      SYS_IL0001300776C00003$$                                                                                                         PART_INDEX_DEFAULT
+SBISI      SYS_IL0001300776C00002$$                                                                                                         PART_INDEX_DEFAULT
+SBISI      SYS_IL0001300782C00005$$                                                                                                         PART_INDEX_DEFAULT
+SBISI      SYS_IL0001300782C00004$$                                                                                                         PART_INDEX_DEFAULT
+SBISI      SIDBN_IDX1                                                                                                                       PART_INDEX_DEFAULT
+SBISI      SIDBN_IDX3                                                                                                                       PART_INDEX_DEFAULT
+SBISI      INT_DBN_IDX1                                                                                                                     PART_INDEX_DEFAULT
+SBISI      INT_DBN_IDX3                                                                                                                     PART_INDEX_DEFAULT
+SBISI      SIDETAILSN_IDX1                                                                                                                  PART_INDEX_DEFAULT
+SBISI      INT_DETAILSN_IDX1                                                                                                                PART_INDEX_DEFAULT
+SBISI      INT_DETAILSN_IDX2                                                                                                                PART_INDEX_DEFAULT
+SBISI      INT_DBN_IDX2                                                                                                                     PART_INDEX_DEFAULT
+SBISI      SIDBN_IDX2                                                                                                                       PART_INDEX_DEFAULT
+SBISI      SIDETAILSN_IDX2                                                                                                                  PART_INDEX_DEFAULT
+
+35 rows selected.
+
 
