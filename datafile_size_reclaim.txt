@@ -2291,3 +2291,134 @@ SBISI      SIDETAILSN_IDX2                                                      
 35 rows selected.
 
 
+
+
+=====================================================================================================
+------------------------- Round 3: move script for the remaining objects (3 Dec 2026) ---------------
+Findings from round 2 output:
+ - NEW1: 740 files, 22,923 GB allocated, only 467 GB used (SBISI ~442 GB, SBIARCH 25 GB, IIBARCH ~0).
+ - Biggest blockers: SBIARCH.REF_INTERNAL_TRANS_DB_2020 (246 files), _2019 (193), SBISI.SIFE_SESSION (85),
+   SI_TXN_LOG (53), SBISI_AUDIT (42), IIBARCH.EVC_UNIQUE_REQUEST_ID_ARC2 (35).
+ - SBISI is LOCKED since 10-SEP-26, no sessions, no DML -> moved offline. SBIARCH/IIBARCH are active -> ONLINE.
+ - 13 partitioned tables (+ their LOBs and local indexes) still have NEW1 as DEFAULT tablespace,
+   so new interval partitions can still be created in NEW1 -> fix first (S1).
+ - 2 tables with no segment (API_PROCESS_DETAILS_2021_2, PMSBY_CIF_DISABILITY_LATEST) are moved too,
+   otherwise DROP ... INCLUDING CONTENTS would silently drop them.
+ - Destination IIB_ARCH_TBS has 1,173 GB free; 467 GB fits.
+
+Run as SYSDBA in PDB ARCHSI. First generate all four files and read them, then run in this order:
+ 1. s1_defaults.sql            (first, so nothing new lands in NEW1)
+ 2. s2_index_partitions.sql    (21 empty local index partitions)
+ 3. Test one small table from s3 (e.g. STATE_LANGUAGE_MAP) + its indexes from s4
+ 4. s3_tables.sql              (big blockers first)
+ 5. s4_indexes.sql             (SBISI indexes are UNUSABLE between s3 and s4; schema is locked, OK)
+ 6. ALTER USER SBISI DEFAULT TABLESPACE IIB_ARCH_TBS;
+ 7. Run the CHECK queries; when all counts are 0, drop the tablespace.
+=====================================================================================================
+
+SET LINES 400 PAGES 0 FEEDBACK OFF TRIMSPOOL ON LONG 20000
+DEFINE src=IIB_ARCH_TBS_NEW1
+DEFINE dest=IIB_ARCH_TBS
+
+-- S1. Repoint partition defaults (target = tablespace of the newest partition)
+SPOOL s1_defaults.sql
+SELECT 'ALTER TABLE '||pt.owner||'.'||pt.table_name||' MODIFY DEFAULT ATTRIBUTES TABLESPACE '||
+       (SELECT tp.tablespace_name FROM dba_tab_partitions tp
+        WHERE tp.table_owner=pt.owner AND tp.table_name=pt.table_name
+        ORDER BY tp.partition_position DESC FETCH FIRST 1 ROW ONLY)||';'
+FROM dba_part_tables pt WHERE pt.def_tablespace_name='&src';
+
+SELECT 'ALTER TABLE '||pl.table_owner||'.'||pl.table_name||' MODIFY DEFAULT ATTRIBUTES LOB ('||
+       pl.column_name||') (TABLESPACE '||
+       (SELECT tp.tablespace_name FROM dba_tab_partitions tp
+        WHERE tp.table_owner=pl.table_owner AND tp.table_name=pl.table_name
+        ORDER BY tp.partition_position DESC FETCH FIRST 1 ROW ONLY)||');'
+FROM dba_part_lobs pl
+WHERE pl.def_tablespace_name='&src'
+AND NOT EXISTS (SELECT 1 FROM dba_tab_columns c WHERE c.owner=pl.table_owner AND c.table_name=pl.table_name
+                AND c.column_name=pl.column_name AND c.data_type IN ('VARCHAR2','NVARCHAR2','RAW')
+                AND c.data_length>4000);
+
+SELECT 'ALTER INDEX '||pi.owner||'.'||pi.index_name||' MODIFY DEFAULT ATTRIBUTES TABLESPACE '||
+       (SELECT tp.tablespace_name FROM dba_tab_partitions tp
+        WHERE tp.table_owner=pi.owner AND tp.table_name=pi.table_name
+        ORDER BY tp.partition_position DESC FETCH FIRST 1 ROW ONLY)||';'
+FROM dba_part_indexes pi
+WHERE pi.def_tablespace_name='&src' AND pi.index_name NOT LIKE 'SYS_IL%';
+SPOOL OFF
+
+-- S2. The 21 empty local index partitions
+SPOOL s2_index_partitions.sql
+SELECT 'ALTER INDEX '||index_owner||'.'||index_name||' REBUILD PARTITION '||partition_name||
+       ' TABLESPACE &dest;'
+FROM dba_ind_partitions WHERE tablespace_name='&src'
+ORDER BY index_owner, index_name, partition_name;
+SPOOL OFF
+
+-- S3. Table moves: SBISI offline (locked schema), others ONLINE; LOBs moved with the table
+SPOOL s3_tables.sql
+SELECT 'ALTER TABLE '||t.owner||'.'||t.table_name||' MOVE'||
+       CASE WHEN t.owner<>'SBISI' THEN ' ONLINE' END||' TABLESPACE &dest'||
+       NVL((SELECT ' '||LISTAGG('LOB ('||l.column_name||') STORE AS SECUREFILE (TABLESPACE &dest)',' ')
+                   WITHIN GROUP (ORDER BY l.column_name)
+            FROM dba_lobs l
+            WHERE l.owner=t.owner AND l.table_name=t.table_name AND l.tablespace_name='&src'
+            AND NOT EXISTS (SELECT 1 FROM dba_tab_columns c WHERE c.owner=l.owner AND c.table_name=l.table_name
+                            AND c.column_name=l.column_name AND c.data_type IN ('VARCHAR2','NVARCHAR2','RAW')
+                            AND c.data_length>4000)),'')||
+       ' PARALLEL 8;'||CHR(10)||
+       'ALTER TABLE '||t.owner||'.'||t.table_name||' NOPARALLEL;'
+FROM dba_tables t
+WHERE t.tablespace_name='&src' AND t.partitioned='NO' AND t.table_name NOT LIKE 'BIN$%'
+ORDER BY CASE t.table_name WHEN 'REF_INTERNAL_TRANS_DB_2020' THEN 1
+                           WHEN 'REF_INTERNAL_TRANS_DB_2019' THEN 2
+                           WHEN 'EVC_UNIQUE_REQUEST_ID_ARC2' THEN 3
+                           WHEN 'SIFE_SESSION' THEN 4 WHEN 'SI_TXN_LOG' THEN 5
+                           WHEN 'SBISI_AUDIT' THEN 6 ELSE 9 END, t.owner, t.table_name;
+SPOOL OFF
+
+-- S4. Index rebuilds into dest, then restore each index's original degree
+SPOOL s4_indexes.sql
+SELECT 'ALTER INDEX '||owner||'.'||index_name||' REBUILD TABLESPACE &dest PARALLEL 8'||
+       CASE WHEN owner<>'SBISI' THEN ' ONLINE' END||';'||CHR(10)||
+       'ALTER INDEX '||owner||'.'||index_name||
+       CASE WHEN TRIM(degree) IN ('1','0') THEN ' NOPARALLEL;' ELSE ' PARALLEL '||TRIM(degree)||';' END
+FROM dba_indexes
+WHERE tablespace_name='&src' AND index_type<>'LOB' AND partitioned='NO'
+ORDER BY owner, table_name, index_name;
+SPOOL OFF
+
+-- CHECK (after running s1-s4 and the ALTER USER). Every count must be 0.
+SET PAGES 100 FEEDBACK ON
+SELECT 'SEG', COUNT(*) FROM dba_segments WHERE tablespace_name='&src'
+UNION ALL SELECT 'TAB',  COUNT(*) FROM dba_tables          WHERE tablespace_name='&src'
+UNION ALL SELECT 'IDX',  COUNT(*) FROM dba_indexes         WHERE tablespace_name='&src'
+UNION ALL SELECT 'LOB',  COUNT(*) FROM dba_lobs            WHERE tablespace_name='&src'
+UNION ALL SELECT 'IDXP', COUNT(*) FROM dba_ind_partitions  WHERE tablespace_name='&src'
+UNION ALL SELECT 'PTDEF',COUNT(*) FROM dba_part_tables     WHERE def_tablespace_name='&src'
+UNION ALL SELECT 'PLDEF',COUNT(*) FROM dba_part_lobs       WHERE def_tablespace_name='&src'
+UNION ALL SELECT 'PIDEF',COUNT(*) FROM dba_part_indexes    WHERE def_tablespace_name='&src'
+UNION ALL SELECT 'USER', COUNT(*) FROM dba_users           WHERE default_tablespace='&src';
+SELECT owner, index_name FROM dba_indexes WHERE status='UNUSABLE';
+SELECT index_owner, index_name, partition_name FROM dba_ind_partitions WHERE status='UNUSABLE';
+-- If PLDEF or LOB is not 0, list the rows:
+SELECT table_owner, table_name, column_name FROM dba_part_lobs WHERE def_tablespace_name='&src';
+SELECT owner, table_name, column_name FROM dba_lobs WHERE tablespace_name='&src';
+
+-- DROP (only when all counts are 0). No INCLUDING CONTENTS: Oracle refuses if anything is left.
+-- Files are Oracle-managed in ASM, so they are deleted with the tablespace.
+-- DROP TABLESPACE IIB_ARCH_TBS_NEW1;
+-- SELECT name, total_mb, free_mb, usable_file_mb FROM v$asm_diskgroup;
+-- asmcmd ls +ARCHDATA/ARCPRCDB/331CA43E6E56FB29E0531D21BD0AF48E/DATAFILE/ | grep -i new1
+
+Notes:
+ - Extended VARCHAR2(32767) columns (IIBARCH/SBIARCH tables) are skipped in S1/S3 (ORA-14692).
+   If PLDEF/LOB is not 0 after the moves, paste those rows below.
+ - IIBARCH.API_PROCESS_DETAILS_2021_2 (0 rows, 3 extended columns): if its hidden LOBs stay in NEW1,
+   drop the table if IIBARCH confirms it is not needed.
+ - Optional: the two FILE_UPLOAD LOBs (97 GB) are uncompressed; add COMPRESS HIGH to their STORE AS
+   clause if Advanced Compression is licensed.
+ - Still open: Q2 (is there a Data Guard standby?). ~467 GB of redo will be generated; check FRA/archive space.
+
+------------------------------------------- OUTPUT (round 3) ----------------------------------------
+
