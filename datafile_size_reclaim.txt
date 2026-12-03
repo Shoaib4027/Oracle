@@ -1168,3 +1168,382 @@ Hybrid Columnar Compression Row Level Locking                                   
 Hybrid Columnar Compression Row Level Locking                                                                                                  0 FALSE
 
 62 rows selected.
+-----------------------------------------Remaing objects-------------------------------------------
+SEGMENT_NAME                   SEGMENT_TYPE                   SEGMENT_SU OWNER
+------------------------------ ------------------------------ ---------- --------------------------------------------------------------------------------------------------------------------------------
+SI_CBS_TXN_MASTER              TABLE                          ASSM       SBISI
+SI_CBS_TXN_MASTER_IDX1         INDEX                          ASSM       SBISI
+SI_CBS_TXN_MASTER_IDX11        INDEX                          ASSM       SBISI
+SI_CBS_TXN_MASTER_IDX2         INDEX                          ASSM       SBISI
+SI_CBS_TXN_MASTER_IDX3         INDEX                          ASSM       SBISI
+SI_CBS_TXN_MASTER_IDX4         INDEX                          ASSM       SBISI
+SI_CBS_TXN_MASTER_IDX5         INDEX                          ASSM       SBISI
+SI_CBS_TXN_MASTER_IDX6         INDEX                          ASSM       SBISI
+SI_CBS_TXN_MASTER_IDX7         INDEX                          ASSM       SBISI
+SI_CBS_TXN_MASTER_IDX8         INDEX                          ASSM       SBISI
+SI_CBS_TXN_MASTER_IDX9         INDEX                          ASSM       SBISI
+SI_PROD_BIG_TABLE_DEL_AUDIT    TABLE                          ASSM       SBISI
+SI_RECON_AUDIT                 TABLE                          ASSM       SBISI
+SI_RECON_MASTER                TABLE                          ASSM       SBISI
+SI_RECON_MASTER_PK             INDEX                          ASSM       SBISI
+SI_RECON_MASTER_UK1            INDEX                          ASSM       SBISI
+SI_TXN_DETAILS                 TABLE                          ASSM       SBISI
+SI_TXN_LOG                     TABLE                          ASSM       SBISI
+SI_TXN_LOG_INDEX1              INDEX                          ASSM       SBISI
+SI_TXN_LOG_INDEX2              INDEX                          ASSM       SBISI
+STATE_LANGUAGE_MAP             TABLE                          ASSM       SBISI
+STATUS_FROM_JNS                INDEX                          ASSM       SBISI
+SYS_IL0001300837C00003$$       LOBINDEX                       ASSM       SBISI
+SYS_IL0001300840C00003$$       LOBINDEX                       ASSM       SBISI
+SYS_IL0001301110C00002$$       LOBINDEX                       ASSM       SBISI
+SYS_IL0001301113C00002$$       LOBINDEX                       ASSM       SBISI
+SYS_LOB0001300837C00003$$      LOBSEGMENT                     SECUREFILE SBISI
+SYS_LOB0001300840C00003$$      LOBSEGMENT                     SECUREFILE SBISI
+SYS_LOB0001301110C00002$$      LOBSEGMENT                     SECUREFILE SBISI
+SYS_LOB0001301113C00002$$      LOBSEGMENT                     SECUREFILE SBISI
+TABLE1_PK1                     INDEX                          ASSM       SBISI
+JANSURAKSHA_CLAIM_STATUS       TABLE                          ASSM       SBISI
+JBRNW_IDX_25_1                 INDEX                          ASSM       SBISI
+JBRNW_IDX_25_10                INDEX                          ASSM       SBISI
+JBRNW_IDX_25_1_3               INDEX                          ASSM       SBISI
+JBRNW_IDX_25_1_4               INDEX                          ASSM       SBISI
+JBRNW_IDX_25_1_5               INDEX                          ASSM       SBISI
+JBRNW_IDX_25_1_6               INDEX                          ASSM       SBISI
+JBRNW_IDX_25_1_7               INDEX                          ASSM       SBISI
+JBRNW_IDX_25_1_8               INDEX                          ASSM       SBISI
+JBRNW_IDX_25_2                 INDEX                          ASSM       SBISI
+JBRNW_IDX_25_4                 INDEX                          ASSM       SBISI
+JBRNW_IDX_25_5                 INDEX                          ASSM       SBISI
+JBRNW_IDX_25_6                 INDEX                          ASSM       SBISI
+JBRNW_IDX_25_7                 INDEX                          ASSM       SBISI
+JBRNW_IDX_25_8                 INDEX                          ASSM       SBISI
+JBRNW_IDX_25_9                 INDEX                          ASSM       SBISI
+JBRNW_IND_25_11                INDEX                          ASSM       SBISI
+JBRNW_IND_25_12                INDEX                          ASSM       SBISI
+JBRNW_PK_25_1                  INDEX                          ASSM       SBISI
+JBRNW_PK_25_2                  INDEX                          ASSM       SBISI
+JBRNW_UK_25_1                  INDEX                          ASSM       SBISI
+OPL_URN_DUPLICATE_RECORDS      TABLE                          ASSM       SBISI
+PK_SBISI_AUDIT                 INDEX                          ASSM       SBISI
+PMJJBY_AC_MASTER               TABLE                          ASSM       SBISI
+PMJJBY_AC_MASTER_PK_25_1       INDEX                          ASSM       SBISI
+PMJJBY_BULK_REF_ID             INDEX                          ASSM       SBISI
+PMJJBY_CERTIFICATE_DATA        TABLE                          ASSM       SBISI
+PMJJBY_CERTIFICATE_DATA_IDX1   INDEX                          ASSM       SBISI
+PMJJBY_CIF_GUARDIAN            TABLE                          ASSM       SBISI
+PMJJBY_CIF_GUARDIAN_IDX_25_11  INDEX                          ASSM       SBISI
+PMJJBY_CIF_GUARDIAN_PK_25_1    INDEX                          ASSM       SBISI
+PMJJBY_CIF_MASTER              TABLE                          ASSM       SBISI
+PMJJBY_CIF_MASTER_IDX_25_15    INDEX                          ASSM       SBISI
+PMJJBY_CIF_MASTER_PK_25_1      INDEX                          ASSM       SBISI
+PMJJBY_CIF_NOMINEE             TABLE                          ASSM       SBISI
+PMJJBY_CIF_NOMINEE_PK_25_1     INDEX                          ASSM       SBISI
+PMJJBY_CLAIM_STATUS_DETAILS    TABLE                          ASSM       SBISI
+PMJJBY_CLAIM_STATUS_NDX1       INDEX                          ASSM       SBISI
+PMJJBY_CLAIM_TXN               TABLE                          ASSM       SBISI
+PMJJBY_CLAIM_TXN_PK            INDEX                          ASSM       SBISI
+PMJJBY_DEL_CLAIM               TABLE                          ASSM       SBISI
+PMJJBY_DEL_DETAILS             TABLE                          ASSM       SBISI
+PMJJBY_DEL_LOG                 TABLE                          ASSM       SBISI
+PMJJBY_DEL_LOG_IDX2            INDEX                          ASSM       SBISI
+PMJJBY_DEL_LOG_IDX3            INDEX                          ASSM       SBISI
+PMJJBY_DEL_LOG_IDX4            INDEX                          ASSM       SBISI
+PMJJBY_DEL_LOG_IDX5            INDEX                          ASSM       SBISI
+PMJJBY_FILE_DATA               TABLE                          ASSM       SBISI
+PMJJBY_GST_FILE_DETAILS        TABLE                          ASSM       SBISI
+PMJJBY_GST_FILE_DETAILS_INDEX1 INDEX                          ASSM       SBISI
+PMJJBY_GST_FILE_DETAILS_INDEX2 INDEX                          ASSM       SBISI
+PMJJBY_GST_FILE_HISTORY        TABLE                          ASSM       SBISI
+PMJJBY_GST_FILE_MASTER         TABLE                          ASSM       SBISI
+PMJJBY_GST_FILE_MASTER_PK      INDEX                          ASSM       SBISI
+PMJJBY_HISTORY                 TABLE                          ASSM       SBISI
+PMJJBY_JANSURAKSHA_COI         TABLE                          ASSM       SBISI
+PMJJBY_JANSURAKSHA_COI_IDX_25_ INDEX                          ASSM       SBISI
+1
+
+PMJJBY_JANSURAKSHA_COI_IDX_25_ INDEX                          ASSM       SBISI
+2
+
+PMJJBY_JANSURAKSHA_DIY_DATA    TABLE                          ASSM       SBISI
+PMJJBY_JS_FEED_MASTER          TABLE                          ASSM       SBISI
+PMJJBY_JS_FEED_MASTER_IDX_25_1 INDEX                          ASSM       SBISI
+PMJJBY_JS_FEED_MASTER_IDX_25_2 INDEX                          ASSM       SBISI
+PMJJBY_MASTER_CLAIM            TABLE                          ASSM       SBISI
+PMJJBY_MASTER_CLAIM_PK         INDEX                          ASSM       SBISI
+PMJJBY_MASTER_DATA             TABLE                          ASSM       SBISI
+PMJJBY_MASTER_DATA_IDX_25_11   INDEX                          ASSM       SBISI
+PMJJBY_MASTER_DATA_IDX_25_12   INDEX                          ASSM       SBISI
+PMJJBY_MASTER_DATA_IDX_25_13   INDEX                          ASSM       SBISI
+PMJJBY_MASTER_DATA_IDX_25_14   INDEX                          ASSM       SBISI
+PMJJBY_MASTER_DATA_IDX_25_15   INDEX                          ASSM       SBISI
+PMJJBY_MASTER_DATA_IDX_25_16   INDEX                          ASSM       SBISI
+PMJJBY_MASTER_DATA_IDX_25_17   INDEX                          ASSM       SBISI
+PMJJBY_OTP_VALIDATOR           TABLE                          ASSM       SBISI
+PMJJBY_POLICY_MODIFY_TRACKER   TABLE                          ASSM       SBISI
+PMJJBY_POLICY_MODIFY_TRACK_PK  INDEX                          ASSM       SBISI
+PMJJBY_REJECTED_CLAIM          TABLE                          ASSM       SBISI
+PMJJBY_RENEWAL_MASTER          TABLE                          ASSM       SBISI
+PMJJBY_RENEWAL_MIS_DATA        TABLE                          ASSM       SBISI
+PMJJBY_RENEWAL_PUSHDATA        TABLE                          ASSM       SBISI
+PMJJBY_RENEWAL_PUSHDATA_PK     INDEX                          ASSM       SBISI
+PMJJBY_RENEWAL_TXN_MASTER      TABLE                          ASSM       SBISI
+PMJJBY_RENEWAL_TXN_MASTER_IDX2 INDEX                          ASSM       SBISI
+PMJJBY_RENEWAL_TXN_MASTER_IDX3 INDEX                          ASSM       SBISI
+PMJJBY_RNWL_BGL_EXTRACT_INDEX1 INDEX                          ASSM       SBISI
+PMJJBY_RNWL_INELIGIBLE_DETAILS TABLE                          ASSM       SBISI
+PMJJBY_RNWL_INELIGIBLE_MASTER  TABLE                          ASSM       SBISI
+PMJJBY_RNWL_INELIGIBLE_MASTER_ INDEX                          ASSM       SBISI
+PK
+
+PMJJBY_STATEMENT               TABLE                          ASSM       SBISI
+PMJJBY_STATEMENT_IDX2          INDEX                          ASSM       SBISI
+PMJJBY_STATEMENT_IDX3          INDEX                          ASSM       SBISI
+PMJJBY_STATEMENT_IDX4          INDEX                          ASSM       SBISI
+PMJJBY_STATEMENT_IDX5          INDEX                          ASSM       SBISI
+PMJJBY_STATEMENT_IDX6          INDEX                          ASSM       SBISI
+PMJJBY_STATEMENT_UK3           INDEX                          ASSM       SBISI
+PMJJBY_TXN_MASTER              TABLE                          ASSM       SBISI
+PMJJBY_TXN_MASTER_IDX_25_31    INDEX                          ASSM       SBISI
+PMJJBY_TXN_MASTER_PK_25_1      INDEX                          ASSM       SBISI
+PMRENEWAL_ACC                  TABLE                          ASSM       SBISI
+PMRENEWAL_ACC_INDEX1           INDEX                          ASSM       SBISI
+PMRENEWAL_ACC_PK               INDEX                          ASSM       SBISI
+PMRENEWAL_BGL_EXTRACT          TABLE                          ASSM       SBISI
+PMRENEWAL_BGL_LOG              TABLE                          ASSM       SBISI
+PMRENEWAL_POSTING_ACC          TABLE                          ASSM       SBISI
+PMRENEWAL_POSTING_ACCPK        INDEX                          ASSM       SBISI
+PMRENEWAL_TXN_RUN_AUDIT        TABLE                          ASSM       SBISI
+PMRENEWAL_TXN_RUN_MASTER       TABLE                          ASSM       SBISI
+PMRENEWAL_TXN_RUN_MASTER_PK    INDEX                          ASSM       SBISI
+PMRNWL_BGL_EXTRACT_IDX_1       INDEX                          ASSM       SBISI
+PMRNWL_BGL_EXTRACT_IDX_2       INDEX                          ASSM       SBISI
+PMSBY_AC_MASTER                TABLE                          ASSM       SBISI
+PMSBY_AC_MASTER_25_PK1         INDEX                          ASSM       SBISI
+PMSBY_AGGREGATOR               TABLE                          ASSM       SBISI
+PMSBY_BULK_REF_ID              INDEX                          ASSM       SBISI
+PMSBY_BULK_REF_ID_IDX          INDEX                          ASSM       SBISI
+PMSBY_CERTIFICATE_DATA         TABLE                          ASSM       SBISI
+PMSBY_CERTIFICATE_DATA_IDX1    INDEX                          ASSM       SBISI
+PMSBY_CIF_DISABILITY           TABLE                          ASSM       SBISI
+PMSBY_CIF_DISABILITY_25_PK1    INDEX                          ASSM       SBISI
+PMSBY_CIF_GUARDIAN             TABLE                          ASSM       SBISI
+PMSBY_CIF_GUARDIAN_25_PK1      INDEX                          ASSM       SBISI
+PMSBY_CIF_MASTER               TABLE                          ASSM       SBISI
+PMSBY_CIF_MASTER_25_PK1        INDEX                          ASSM       SBISI
+PMSBY_CIF_MASTER_25_UK1        INDEX                          ASSM       SBISI
+PMSBY_CIF_NOMINEE              TABLE                          ASSM       SBISI
+PMSBY_CIF_NOMINEE_25_PK1       INDEX                          ASSM       SBISI
+PMSBY_CLAIM_STATUS_DETAILS     TABLE                          ASSM       SBISI
+PMSBY_CLAIM_STATUS_NDX1        INDEX                          ASSM       SBISI
+PMSBY_CLAIM_TXN                TABLE                          ASSM       SBISI
+PMSBY_CLAIM_TXN_PK1            INDEX                          ASSM       SBISI
+PMSBY_DEL_CLAIM                TABLE                          ASSM       SBISI
+PMSBY_DEL_DETAILS              TABLE                          ASSM       SBISI
+PMSBY_DEL_LOG                  TABLE                          ASSM       SBISI
+PMSBY_DEL_LOG_IDX2             INDEX                          ASSM       SBISI
+PMSBY_DEL_LOG_IDX3             INDEX                          ASSM       SBISI
+PMSBY_DEL_LOG_IDX4             INDEX                          ASSM       SBISI
+PMSBY_DEL_LOG_IDX5             INDEX                          ASSM       SBISI
+PMSBY_DISABILITY               TABLE                          ASSM       SBISI
+PMSBY_DISABILITY_NDX1          INDEX                          ASSM       SBISI
+PMSBY_DISABILITY_NDX2          INDEX                          ASSM       SBISI
+PMSBY_FILE_DATA                TABLE                          ASSM       SBISI
+PMSBY_HISTORY                  TABLE                          ASSM       SBISI
+PMSBY_JANSURAKSHA_COI          TABLE                          ASSM       SBISI
+PMSBY_JANSURAKSHA_COI_IDX_25_1 INDEX                          ASSM       SBISI
+PMSBY_JANSURAKSHA_COI_IDX_25_2 INDEX                          ASSM       SBISI
+PMSBY_JANSURAKSHA_DIY_DATA     TABLE                          ASSM       SBISI
+PMSBY_JS_FEED_MASTER           TABLE                          ASSM       SBISI
+PMSBY_JS_FEED_MASTER_IDX_25_1  INDEX                          ASSM       SBISI
+PMSBY_JS_FEED_MASTER_IDX_25_2  INDEX                          ASSM       SBISI
+PMSBY_MASTER_CLAIM             TABLE                          ASSM       SBISI
+PMSBY_MASTER_CLAIM_PK1         INDEX                          ASSM       SBISI
+PMSBY_MASTER_CTL               TABLE                          ASSM       SBISI
+PMSBY_MASTER_DATA              TABLE                          ASSM       SBISI
+PMSBY_MASTER_DATA_IDX_25_11    INDEX                          ASSM       SBISI
+PMSBY_NOMINEE                  TABLE                          ASSM       SBISI
+PMSBY_NOMINEE_NDX1             INDEX                          ASSM       SBISI
+PMSBY_NOMINEE_NDX2             INDEX                          ASSM       SBISI
+PMSBY_OTP_VALIDATOR            TABLE                          ASSM       SBISI
+PMSBY_POLICY_MODIFY_TRACKER    TABLE                          ASSM       SBISI
+PMSBY_POLICY_MODIFY_TRACKE_PK  INDEX                          ASSM       SBISI
+PMSBY_REJECTED_CLAIM           TABLE                          ASSM       SBISI
+PMSBY_RENEWAL_MASTER           TABLE                          ASSM       SBISI
+PMSBY_RENEWAL_MIS_DATA         TABLE                          ASSM       SBISI
+PMSBY_RENEWAL_PUSHDATA         TABLE                          ASSM       SBISI
+PMSBY_RENEWAL_PUSHDATA_PK      INDEX                          ASSM       SBISI
+PMSBY_RENEWAL_TXN_MASTER       TABLE                          ASSM       SBISI
+PMSBY_RENEWAL_TXN_MASTER_IDX2  INDEX                          ASSM       SBISI
+PMSBY_RENEWAL_TXN_MASTER_IDX3  INDEX                          ASSM       SBISI
+PMSBY_REQUEST_ATTEMPTED        INDEX                          ASSM       SBISI
+PMSBY_RNWL_INELIGIBLE_DETAILS  TABLE                          ASSM       SBISI
+PMSBY_RNWL_INELIGIBLE_MASTER   TABLE                          ASSM       SBISI
+PMSBY_RNWL_INELIGIBLE_MASTER_P INDEX                          ASSM       SBISI
+K
+
+PMSBY_STATEMENT                TABLE                          ASSM       SBISI
+PMSBY_STATEMENT_IDX2           INDEX                          ASSM       SBISI
+PMSBY_STATEMENT_IDX3           INDEX                          ASSM       SBISI
+PMSBY_STATEMENT_IDX4           INDEX                          ASSM       SBISI
+PMSBY_STATEMENT_IDX5           INDEX                          ASSM       SBISI
+PMSBY_STATEMENT_IDX6           INDEX                          ASSM       SBISI
+PMSBY_STATEMENT_TRUNC_IND      INDEX                          ASSM       SBISI
+PMSBY_STATEMENT_UK3            INDEX                          ASSM       SBISI
+PMSBY_STATUS_FROM_JNS          INDEX                          ASSM       SBISI
+PMSBY_TXN_MASTER               TABLE                          ASSM       SBISI
+PMSBY_TXN_MASTER_25_PK1        INDEX                          ASSM       SBISI
+PMSBY_TXN_MASTER_IDX_25_13     INDEX                          ASSM       SBISI
+PMSCHEME_CAUSE_MASTER          TABLE                          ASSM       SBISI
+PMSCHEME_DEATH_INTIMATION_LOG  TABLE                          ASSM       SBISI
+PMSCHEME_DOC_TYPE              TABLE                          ASSM       SBISI
+PMSCHEME_INTIMATION_MASTER     TABLE                          ASSM       SBISI
+PMSCHEME_INTIMATION_MASTER_IDX INDEX                          ASSM       SBISI
+PMSCHEME_JANSURAKSHA_PARAMETER TABLE                          ASSM       SBISI
+PMSCHEME_JS_UNPAID_DELETE_MAST TABLE                          ASSM       SBISI
+ER
+
+PMSCHEME_QUERIED_CLAIM         TABLE                          ASSM       SBISI
+PMSCHEME_RENEWAL_MASTER        TABLE                          ASSM       SBISI
+PMSCHEME_THIRD_PARTY_RECON     TABLE                          ASSM       SBISI
+PM_SCHEMES_WRONG_IDX1          INDEX                          ASSM       SBISI
+PM_SCHEMES_WRONG_IDX2          INDEX                          ASSM       SBISI
+PM_SCHEMES_WRONG_IDX3          INDEX                          ASSM       SBISI
+POLICY_MASTER_DATA             TABLE                          ASSM       SBISI
+POLICY_MASTER_DATA_NDX1        INDEX                          ASSM       SBISI
+POLICY_MASTER_DATA_NDX2        INDEX                          ASSM       SBISI
+POLICY_MASTER_DATA_NDX3        INDEX                          ASSM       SBISI
+PREMIUM_MASTER_PK              INDEX                          ASSM       SBISI
+AGGREGATOR_PK                  INDEX                          ASSM       SBISI
+BIG_TABLE_DEL_PK               INDEX                          ASSM       SBISI
+BRANCH_MASTER_DATA             TABLE                          ASSM       SBISI
+BRHM_BID_NEW                   TABLE                          ASSM       SBISI
+BRHM_FILE_IDX2                 INDEX                          ASSM       SBISI
+BRHM_FILE_MASTER               TABLE                          ASSM       SBISI
+BRHM_FILE_MASTERUK             INDEX                          ASSM       SBISI
+BULK_REF_ID                    INDEX                          ASSM       SBISI
+CBS_ERR_MAP                    TABLE                          ASSM       SBISI
+CBS_ERR_MAP_PK                 INDEX                          ASSM       SBISI
+CBS_ID_MAPPER                  TABLE                          ASSM       SBISI
+CBS_ID_MAPPER_PK1              INDEX                          ASSM       SBISI
+CIF_CENSUS_ADRMAP              TABLE                          ASSM       SBISI
+CIF_CENSUS_ADRMAP_PK           INDEX                          ASSM       SBISI
+CIF_CITY_MAP                   TABLE                          ASSM       SBISI
+CIF_CITY_MAP_NDX2              INDEX                          ASSM       SBISI
+CIF_CITY_MAP_PK                INDEX                          ASSM       SBISI
+CIF_DIST_MAP                   TABLE                          ASSM       SBISI
+CIF_DIST_MAP_NEW_PK            INDEX                          ASSM       SBISI
+CIF_DIST_MAP_NEW_UK1           INDEX                          ASSM       SBISI
+CIF_STATE_MAP                  TABLE                          ASSM       SBISI
+CIF_STATE_MAP_NEW_PK           INDEX                          ASSM       SBISI
+CIF_STATE_MAP_NEW_UK1          INDEX                          ASSM       SBISI
+CIF_SUBDIST_MAP                TABLE                          ASSM       SBISI
+CIF_SUBDIST_MAP_NEW_PK         INDEX                          ASSM       SBISI
+CIF_SUBDIST_MAP_NEW_UK1        INDEX                          ASSM       SBISI
+DWH_RECON_TABLES               TABLE                          ASSM       SBISI
+ERROR_CODE_MAPPER              TABLE                          ASSM       SBISI
+ERROR_CODE_MAPPER_PK           INDEX                          ASSM       SBISI
+FILE_DET_29061_PK              INDEX                          ASSM       SBISI
+FILE_DET_BRHM_PK               INDEX                          ASSM       SBISI
+FI_TXN_LOG_NEW                 TABLE                          ASSM       SBISI
+GENERIC_API_PRODUCT_PARAMETER  TABLE                          ASSM       SBISI
+IDX_AUDIT                      INDEX                          ASSM       SBISI
+IDX_OPL_URN_DUPLICATE_REC_LCIF INDEX                          ASSM       SBISI
+IDX_OPL_URN_DUPLICATE_REC_URN  INDEX                          ASSM       SBISI
+IDX_UK_IP_ALLOW                INDEX                          ASSM       SBISI
+INDEX1                         INDEX                          ASSM       SBISI
+INDEX2                         INDEX                          ASSM       SBISI
+INDEX3                         INDEX                          ASSM       SBISI
+INDEX4                         INDEX                          ASSM       SBISI
+INDEX5                         INDEX                          ASSM       SBISI
+INT_DBN_IDX1                   INDEX PARTITION                ASSM       SBISI
+INT_DBN_IDX1                   INDEX PARTITION                ASSM       SBISI
+INT_DBN_IDX2                   INDEX PARTITION                ASSM       SBISI
+INT_DBN_IDX2                   INDEX PARTITION                ASSM       SBISI
+INT_DBN_IDX3                   INDEX PARTITION                ASSM       SBISI
+INT_DBN_IDX3                   INDEX PARTITION                ASSM       SBISI
+INT_DETAILSN_IDX1              INDEX PARTITION                ASSM       SBISI
+INT_DETAILSN_IDX2              INDEX PARTITION                ASSM       SBISI
+RECONCILIATION_REASONS         TABLE                          ASSM       SBISI
+RECON_REJECTED                 TABLE                          ASSM       SBISI
+RECON_REVERSAL_AUDIT           TABLE                          ASSM       SBISI
+RECON_STATUS_MASTER            TABLE                          ASSM       SBISI
+RECON_STMT_TXN                 TABLE                          ASSM       SBISI
+
+SEGMENT_NAME                   SEGMENT_TYPE                   SEGMENT_SU OWNER
+------------------------------ ------------------------------ ---------- --------------------------------------------------------------------------------------------------------------------------------
+RECON_STMT_TXN_PK              INDEX                          ASSM       SBISI
+REQUEST_ATTEMPTED              INDEX                          ASSM       SBISI
+REVERSAL_MASTER                TABLE                          ASSM       SBISI
+REVERSAL_MASTER_INDEX1         INDEX                          ASSM       SBISI
+REVERSAL_MASTER_INDEX2         INDEX                          ASSM       SBISI
+REVERSAL_MASTER_PK             INDEX                          ASSM       SBISI
+REV_IDX1                       INDEX                          ASSM       SBISI
+SBISI_29061_DETAILS            TABLE                          ASSM       SBISI
+SBISI_29061_DET_IDX1           INDEX                          ASSM       SBISI
+SBISI_29061_DET_IDX2           INDEX                          ASSM       SBISI
+SBISI_29061_DET_IDX3           INDEX                          ASSM       SBISI
+SBISI_29061_FILE_IDX2          INDEX                          ASSM       SBISI
+SBISI_29061_FILE_MASTER        TABLE                          ASSM       SBISI
+SBISI_29061_FILE_MASTERUK      INDEX                          ASSM       SBISI
+SBISI_AUDIT                    TABLE                          ASSM       SBISI
+SBISI_IP_ALLOW_DETAILS         TABLE                          ASSM       SBISI
+SBISI_IP_ALLOW_DETAILS_PK      INDEX                          ASSM       SBISI
+SBISI_IP_ALLOW_MASTER          TABLE                          ASSM       SBISI
+SBISI_MENU_MASTER              TABLE                          ASSM       SBISI
+SBISI_MENU_MASTER_PK           INDEX                          ASSM       SBISI
+SBISI_MENU_ROLE_MAPPINGS       TABLE                          ASSM       SBISI
+SBISI_PARAMETER_MASTER         TABLE                          ASSM       SBISI
+SBISI_PARAMETER_MASTER_PK      INDEX                          ASSM       SBISI
+SBISI_PREMIUM_MASTER           TABLE                          ASSM       SBISI
+SBISI_ROLE_MASTER              TABLE                          ASSM       SBISI
+SBISI_ROLE_MASTER_PK           INDEX                          ASSM       SBISI
+SBISI_USER_ROLE_MAPPING        TABLE                          ASSM       SBISI
+SBISI_USER_ROLE_MAPPING_PK     INDEX                          ASSM       SBISI
+SBI_SI_PYMT_MODE               TABLE                          ASSM       SBISI
+SBRNWN_IDXS_25_1               INDEX                          ASSM       SBISI
+SBRNWN_IDXS_25_10              INDEX                          ASSM       SBISI
+SBRNWN_IDXS_25_11              INDEX                          ASSM       SBISI
+SBRNWN_IDXS_25_1_3             INDEX                          ASSM       SBISI
+SBRNWN_IDXS_25_1_4             INDEX                          ASSM       SBISI
+SBRNWN_IDXS_25_1_5             INDEX                          ASSM       SBISI
+SBRNWN_IDXS_25_2               INDEX                          ASSM       SBISI
+SBRNWN_IDXS_25_4               INDEX                          ASSM       SBISI
+SBRNWN_IDXS_25_5               INDEX                          ASSM       SBISI
+SBRNWN_IDXS_25_6               INDEX                          ASSM       SBISI
+SBRNWN_IDXS_25_7               INDEX                          ASSM       SBISI
+SBRNWN_IDXS_25_8               INDEX                          ASSM       SBISI
+SBRNWN_IDXS_25_9               INDEX                          ASSM       SBISI
+SBRNWN_PKS_25_1                INDEX                          ASSM       SBISI
+SBRNW_IDX_25_12                INDEX                          ASSM       SBISI
+SBRNW_IDX_25_1_6               INDEX                          ASSM       SBISI
+SBRNW_IDX_25_1_7               INDEX                          ASSM       SBISI
+SBRNW_IDX_25_1_8               INDEX                          ASSM       SBISI
+SBRNW_PKS_25_2                 INDEX                          ASSM       SBISI
+SBRNW_UK_25_1                  INDEX                          ASSM       SBISI
+SEQUENCE_MAPPING               TABLE                          ASSM       SBISI
+SEQUENCE_MAPPING_PK            INDEX                          ASSM       SBISI
+SIDBN_IDX1                     INDEX PARTITION                ASSM       SBISI
+SIDBN_IDX1                     INDEX PARTITION                ASSM       SBISI
+SIDBN_IDX1                     INDEX PARTITION                ASSM       SBISI
+SIDBN_IDX2                     INDEX PARTITION                ASSM       SBISI
+SIDBN_IDX2                     INDEX PARTITION                ASSM       SBISI
+SIDBN_IDX2                     INDEX PARTITION                ASSM       SBISI
+SIDBN_IDX3                     INDEX PARTITION                ASSM       SBISI
+SIDBN_IDX3                     INDEX PARTITION                ASSM       SBISI
+SIDBN_IDX3                     INDEX PARTITION                ASSM       SBISI
+SIDETAILSN_IDX1                INDEX PARTITION                ASSM       SBISI
+SIDETAILSN_IDX1                INDEX PARTITION                ASSM       SBISI
+SIDETAILSN_IDX2                INDEX PARTITION                ASSM       SBISI
+SIDETAILSN_IDX2                INDEX PARTITION                ASSM       SBISI
+SIFE_CR_AC_DETAILS             TABLE                          ASSM       SBISI
+SIFE_CR_AC_DETAILS_PK          INDEX                          ASSM       SBISI
+SIFE_SESSION                   TABLE                          ASSM       SBISI
+SIFE_SESSION1_PK               INDEX                          ASSM       SBISI
+SI_CBS_REVERSAL_MASTER         TABLE                          ASSM       SBISI
+SI_CBS_REVERSAL_MASTER_UK1     INDEX                          ASSM       SBISI
+REF_INTERNAL_TRANS_DB_2019     TABLE                          ASSM       SBIARCH
+REF_INTERNAL_TRANS_DB_2020     TABLE                          ASSM       SBIARCH
+DIGI_LOCK_EXCEPTION_ARC2       TABLE                          ASSM       IIBARCH
+EVC_UNIQUE_REQUEST_ID_ARC2     TABLE                          ASSM       IIBARCH
+
+361 rows selected.
