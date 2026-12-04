@@ -24,6 +24,7 @@ $GH/lib/libocci.so.23.1 $GH/lib/libasmperl.so $GH/lib/ldflags"
 # 1. Save current state (for rollback / audit)
 # -----------------------------------------------------------------------------
 ls -l $FILES                               > /root/gi_perms_before_${NODE}.txt
+stat -c '%a %n' $FILES                     > /root/gi_perms_before_${NODE}.mode   # used by gi_perm_revert_prepatch.sh
 find $GH -perm /6000 -type f | sort        > /root/suid_before_${NODE}.txt
 echo "### BEFORE"; cat /root/gi_perms_before_${NODE}.txt
 
@@ -58,7 +59,8 @@ $GH/bin/crsctl check cluster -all
 # -----------------------------------------------------------------------------
 
 # -----------------------------------------------------------------------------
-# ROLLBACK (as root) - only if ever needed, restores original permissions:
+# ROLLBACK (as root) - only if ever needed: run gi_perm_revert_prepatch.sh
+# or manually restore the original permissions:
 #   chmod 750 $GH/bin/oklist $GH/bin/okinit $GH/bin/okdstry \
 #             $GH/lib/libocci.so.23.1 $GH/lib/libasmperl.so
 #   chmod 640 $GH/lib/ldflags
