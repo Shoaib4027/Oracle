@@ -1,0 +1,139 @@
+grid@eissiuatdb01 ~]$ cluvfy stage -pre patch
+This software is "884" days old. It is a best practice to update the CRS home by downloading and applying the latest release update. Refer to MOS note 756671.1 for more details.
+
+Initializing ...
+
+Performing following verification checks ...
+
+  cluster upgrade state ...PASSED
+  OLR Integrity ...PASSED
+  Hosts File ...PASSED
+  Path existence, ownership, permissions and attributes ...
+    Path "/u01/app/oraInventory/ContentsXML/inventory.xml" ...PASSED
+    Path "/etc/oraInst.loc" ...PASSED
+    Path "/u01/app/23.0.0/grid/gpnp/wallets/peer/cwallet.sso" ...PASSED
+    Path "/u01/app/23.0.0/grid/gpnp/wallets/root/ewallet.p12" ...PASSED
+    Path "/u01/app/23.0.0/grid/gpnp/profiles/peer/profile.xml" ...PASSED
+  Path existence, ownership, permissions and attributes ...PASSED
+  Free Space: eissiuatdb03:/ ...PASSED
+  Free Space: eissiuatdb02:/ ...PASSED
+  Free Space: eissiuatdb01:/ ...PASSED
+  OPatch utility version consistency ...PASSED
+  ASM Integrity ...PASSED
+  Software home: /u01/app/23.0.0/grid ...FAILED (PRVH-0111, PRVH-0113)
+  EXAchk checks ...FAILED
+
+Pre-check for Patch Application was unsuccessful on all the nodes.
+
+
+Failures were encountered during execution of CVU verification request "stage -pre patch".
+
+Software home: /u01/app/23.0.0/grid ...FAILED
+eissiuatdb03: PRVH-0111 : Path "/u01/app/23.0.0/grid/bin/oklist" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb03".
+eissiuatdb03: PRVH-0113 : Path "/u01/app/23.0.0/grid/bin/oklist" with
+              permissions "rwxr-x---" does not have execute permissions for
+              others on node "eissiuatdb03".
+eissiuatdb03: PRVH-0111 : Path "/u01/app/23.0.0/grid/bin/okinit" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb03".
+eissiuatdb03: PRVH-0113 : Path "/u01/app/23.0.0/grid/bin/okinit" with
+              permissions "rwxr-x---" does not have execute permissions for
+              others on node "eissiuatdb03".
+eissiuatdb03: PRVH-0111 : Path "/u01/app/23.0.0/grid/bin/okdstry" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb03".
+eissiuatdb03: PRVH-0113 : Path "/u01/app/23.0.0/grid/bin/okdstry" with
+              permissions "rwxr-x---" does not have execute permissions for
+              others on node "eissiuatdb03".
+eissiuatdb03: PRVH-0111 : Path "/u01/app/23.0.0/grid/lib/libocci.so.23.1" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb03".
+eissiuatdb03: PRVH-0113 : Path "/u01/app/23.0.0/grid/lib/libocci.so.23.1" with
+              permissions "rwxr-x---" does not have execute permissions for
+              others on node "eissiuatdb03".
+eissiuatdb03: PRVH-0111 : Path "/u01/app/23.0.0/grid/lib/libasmperl.so" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb03".
+eissiuatdb03: PRVH-0111 : Path "/u01/app/23.0.0/grid/lib/ldflags" with
+              permissions "rw-r-----" does not have read permissions for others
+              on node "eissiuatdb03".
+
+eissiuatdb02: PRVH-0111 : Path "/u01/app/23.0.0/grid/bin/oklist" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb02".
+eissiuatdb02: PRVH-0113 : Path "/u01/app/23.0.0/grid/bin/oklist" with
+              permissions "rwxr-x---" does not have execute permissions for
+              others on node "eissiuatdb02".
+eissiuatdb02: PRVH-0111 : Path "/u01/app/23.0.0/grid/bin/okinit" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb02".
+eissiuatdb02: PRVH-0113 : Path "/u01/app/23.0.0/grid/bin/okinit" with
+              permissions "rwxr-x---" does not have execute permissions for
+              others on node "eissiuatdb02".
+eissiuatdb02: PRVH-0111 : Path "/u01/app/23.0.0/grid/bin/okdstry" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb02".
+eissiuatdb02: PRVH-0113 : Path "/u01/app/23.0.0/grid/bin/okdstry" with
+              permissions "rwxr-x---" does not have execute permissions for
+              others on node "eissiuatdb02".
+eissiuatdb02: PRVH-0111 : Path "/u01/app/23.0.0/grid/lib/libocci.so.23.1" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb02".
+eissiuatdb02: PRVH-0113 : Path "/u01/app/23.0.0/grid/lib/libocci.so.23.1" with
+              permissions "rwxr-x---" does not have execute permissions for
+              others on node "eissiuatdb02".
+eissiuatdb02: PRVH-0111 : Path "/u01/app/23.0.0/grid/lib/libasmperl.so" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb02".
+eissiuatdb02: PRVH-0111 : Path "/u01/app/23.0.0/grid/lib/ldflags" with
+              permissions "rw-r-----" does not have read permissions for others
+              on node "eissiuatdb02".
+
+eissiuatdb01: PRVH-0111 : Path "/u01/app/23.0.0/grid/bin/oklist" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb01".
+eissiuatdb01: PRVH-0113 : Path "/u01/app/23.0.0/grid/bin/oklist" with
+              permissions "rwxr-x---" does not have execute permissions for
+              others on node "eissiuatdb01".
+eissiuatdb01: PRVH-0111 : Path "/u01/app/23.0.0/grid/bin/okinit" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb01".
+eissiuatdb01: PRVH-0113 : Path "/u01/app/23.0.0/grid/bin/okinit" with
+              permissions "rwxr-x---" does not have execute permissions for
+              others on node "eissiuatdb01".
+eissiuatdb01: PRVH-0111 : Path "/u01/app/23.0.0/grid/bin/okdstry" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb01".
+eissiuatdb01: PRVH-0113 : Path "/u01/app/23.0.0/grid/bin/okdstry" with
+              permissions "rwxr-x---" does not have execute permissions for
+              others on node "eissiuatdb01".
+eissiuatdb01: PRVH-0111 : Path "/u01/app/23.0.0/grid/lib/libocci.so.23.1" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb01".
+eissiuatdb01: PRVH-0113 : Path "/u01/app/23.0.0/grid/lib/libocci.so.23.1" with
+              permissions "rwxr-x---" does not have execute permissions for
+              others on node "eissiuatdb01".
+eissiuatdb01: PRVH-0111 : Path "/u01/app/23.0.0/grid/lib/libasmperl.so" with
+              permissions "rwxr-x---" does not have read permissions for others
+              on node "eissiuatdb01".
+eissiuatdb01: PRVH-0111 : Path "/u01/app/23.0.0/grid/lib/ldflags" with
+              permissions "rw-r-----" does not have read permissions for others
+              on node "eissiuatdb01".
+
+EXAchk checks ...FAILED
+eissiuatdb01: PRCT-1534 : Execution of command 'exachk -profile prepatch
+              -clusternodes eissiuatdb01,eissiuatdb02,eissiuatdb03' from home
+              '/opt/oracle.ahf/exachk' failed.
+              null
+
+
+CVU operation performed:      stage -pre patch
+Date:                         Dec 4, 2026, 11:39:46 PM
+CVU version:                  23.5.0.24.7 (070324x8664)
+Clusterware version:          23.0.0.0.0
+CVU home:                     /u01/app/23.0.0/grid
+Grid home:                    /u01/app/23.0.0/grid
+User:                         grid
+Operating system:             Linux5.15.0-318.199.3.6.el8uek.x86_64
