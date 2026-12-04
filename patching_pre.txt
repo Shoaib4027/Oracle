@@ -137,3 +137,16 @@ CVU home:                     /u01/app/23.0.0/grid
 Grid home:                    /u01/app/23.0.0/grid
 User:                         grid
 Operating system:             Linux5.15.0-318.199.3.6.el8uek.x86_64
+----------------------------------------Relink--------------------------------------------
+
+
+[root@eissiuatdb02 ~]# ls -lt $ORACLE_HOME/install/ | head | tail -60 $(ls -t $ORACLE_HOME/install/relink*.log 2>/dev/null | head -1)
+Starting Oracle Universal Installer...
+
+Checking swap space: must be greater than 500 MB.   Actual 16383 MB    Passed
+Preparing to launch Oracle Universal Installer from /tmp/OraInstall2026-12-05_01-32-57AM. Please wait ...The java.library.path system variable is missing or invalid. Please set java.library.path with a correct value and retry the operation.
+[root@eissiuatdb02 ~]# ls -lt $ORACLE_HOME/install/ | head | tail -1000 $(ls -t $ORACLE_HOME/install/relink*.log 2>/dev/null | head -1)
+Starting Oracle Universal Installer...
+
+Checking swap space: must be greater than 500 MB.   Actual 16383 MB    Passed
+Preparing to launch Oracle Universal Installer from /tmp/OraInstall2026-12-05_01-32-57AM. Please wait ...The java.library.path system variable is missing or invalid. Please set java.library.path with a correct value and retry the operation.
